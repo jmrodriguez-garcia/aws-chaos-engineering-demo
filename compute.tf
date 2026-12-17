@@ -33,3 +33,24 @@ resource "aws_lb_target_group" "app" {
     matcher             = "200-399"
   }
 }
+
+resource "aws_lb" "app" {
+  name               = "${var.project_name}-lb"
+  internal           = false
+  load_balancer_type = "application"
+  security_groups    = [aws_security_group.alb_sg.id]
+  subnets            = aws_subnet.public[*].id
+  count              = var.enable_paid_resources ? 1 : 0
+}
+
+resource "aws_lb_listener" "app" {
+  load_balancer_arn = aws_lb.app[0].arn
+  port              = 80
+  protocol          = "HTTP"
+  count             = var.enable_paid_resources ? 1 : 0
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app.arn
+  }
+}
