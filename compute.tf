@@ -16,3 +16,20 @@ resource "aws_launch_template" "app" {
     http_tokens = "required"
   }
 }
+
+resource "aws_lb_target_group" "app" {
+  name                 = "${var.project_name}-tg"
+  port                 = 80
+  protocol             = "HTTP"
+  vpc_id               = aws_vpc.main.id
+  deregistration_delay = 5
+
+  health_check {
+    path                = "/health"
+    interval            = 5
+    timeout             = 2
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+    matcher             = "200-399"
+  }
+}
