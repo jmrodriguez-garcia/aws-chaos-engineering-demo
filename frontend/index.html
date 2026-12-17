@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¿Puedes tumbar mi web?</title>
+  <meta name="description" content="Cada botón apaga un servidor de verdad en AWS. ¿Consigues tumbar la web?">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>💥 ¿Puedes tumbar mi web?</h1>
+      <p class="sub">Cada botón apaga un servidor <b>de verdad</b> en AWS. ¿Consigues tumbarla?</p>
+    </header>
+
+    <section id="offline" class="card hidden">
+      <p>😴 La web está apagada ahora mismo (cuesta dinero tenerla encendida).</p>
+      <p>Puedes ver cómo funciona en el <a href="https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo">repositorio de GitHub</a>.</p>
+    </section>
+
+    <section id="live">
+      <div class="card probe">
+        <span id="probe-dot" class="dot"></span>
+        <div>
+          <div class="label">La web responde ahora desde</div>
+          <div id="probe-where" class="big">…</div>
+        </div>
+      </div>
+
+      <div id="timer" class="card timer">…</div>
+
+      <div class="azs">
+        <div class="az" data-az="eu-west-1a">
+          <h2>Zona A <small>eu-west-1a</small></h2>
+          <ul></ul>
+        </div>
+        <div class="az" data-az="eu-west-1b">
+          <h2>Zona B <small>eu-west-1b</small></h2>
+          <ul></ul>
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button id="btn-server" data-type="server">💥 Tirar un servidor</button>
+        <button id="btn-az" data-type="az" class="danger">☢️ Tirar una zona entera</button>
+      </div>
+      <p id="msg" class="msg"></p>
+
+      <div class="score">
+        <div><b id="s-attacks">0</b><span>ataques</span></div>
+        <div><b id="s-avg">–</b><span>recuperación media</span></div>
+        <div><b id="s-best">–</b><span>récord</span></div>
+      </div>
+
+      <p class="mine">Tus peticiones a la web: <b id="ok">0</b> bien · <b id="fail">0</b> fallidas</p>
+    </section>
+
+    <footer>
+      <p>Terraform · ALB · Auto Scaling · AWS FIS · Lambda · CloudFront</p>
+      <p>Hecho por Juan Miguel Rodríguez ·
+         <a href="https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo">código en GitHub</a></p>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

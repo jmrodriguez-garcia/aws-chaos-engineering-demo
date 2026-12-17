@@ -1,0 +1,53 @@
+# AWS Chaos Engineering Demo
+
+![CI](https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo/actions/workflows/ci.yml/badge.svg)
+
+A public website with a red button. Each click kills a real server on AWS, or a whole Availability Zone, and a live panel shows how the site keeps answering from the other zone and how many seconds it takes to heal itself.
+
+I built it after my [3-tier project](https://github.com/jmrodriguez-garcia/aws-3tier-terraform). There I tested the failures myself; here anybody can try.
+
+> Work in progress. Screenshots, the demo video and real recovery times will come after the first live test.
+
+## How it works
+
+```
+Browser ──HTTPS──> CloudFront ──┬── /          -> S3 (the panel: html, css, js)
+                                ├── /api/*     -> API Gateway -> Lambda (status / attack)
+                                └── /app/*     -> ALB -> EC2 in 2 AZs (Auto Scaling)
+```
+
+- **The site:** 2 small EC2 instances (t4g.micro), one per AZ, behind an ALB, in an Auto Scaling Group with ELB health checks.
+- **The button:** `POST /api/attack` calls a Lambda that terminates a random instance, or starts an **AWS FIS** experiment that terminates every instance in one AZ.
+- **The panel:** asks `/api/status` every 2 seconds (instances per AZ and their health in the ALB) and calls the site every second to show which instance answered.
+- **The timer:** starts with the attack and stops when the killed instances are gone and the ASG is full and healthy again. Times are saved in DynamoDB (last, average, best).
+
+## Making recovery fast
+
+- Health checks every 5 s, 2 failures to mark an instance as unhealthy, 5 s deregistration delay.
+- The app is a small `python3` server (already in Amazon Linux 2023), so there's nothing to install at boot.
+- Optional warm pool (`use_warm_pool = true`) with a stopped instance ready to start.
+
+## Keeping it safe and cheap
+
+- **One attack at a time for everybody:** 2 minutes between attacks, 10 minutes between AZ attacks, max 20 AZ attacks per day (each FIS experiment costs about $0.10). The cooldown is a conditional write in DynamoDB, so two clicks at the same time can't both win.
+- **Least privilege:** the attack Lambda can only terminate instances tagged `Project = chaos-demo` and start these two FIS templates.
+- **Only CloudFront reaches the ALB:** the ALB security group only allows the CloudFront prefix list, and the ALB returns 403 unless the request has a secret header that CloudFront adds.
+- **The status is cached 2 s in CloudFront**, so the Lambda runs a few times per second at most no matter how many people are watching. API Gateway also has rate limits.
+- **No NAT Gateway:** the instances are in public subnets but their security group only accepts the ALB. It's a trade-off to keep the cost low.
+- **Paid resources behind a switch** (`enable_paid_resources`): ALB and EC2 cost per hour (about $1.5-2/day). Everything else is pay per use.
+- **No AWS keys in GitHub:** the panel is deployed by GitHub Actions with OIDC.
+
+## Usage
+
+```bash
+terraform init
+terraform apply                                   # free part: VPC, Lambdas, API, CloudFront...
+terraform apply -var="enable_paid_resources=true" # the site and the button work
+terraform apply -var="enable_paid_resources=false" # turn it off again
+```
+
+After the first apply, set the repo variables `AWS_ROLE_ARN`, `SITE_BUCKET` and `CLOUDFRONT_ID` from the outputs so the deploy workflow can upload the panel.
+
+## Author
+
+Juan Miguel Rodríguez · [GitHub](https://github.com/jmrodriguez-garcia)
