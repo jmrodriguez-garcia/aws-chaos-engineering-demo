@@ -1,0 +1,7 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+build/
+.terraform.lock.hcl.bak
+__pycache__/

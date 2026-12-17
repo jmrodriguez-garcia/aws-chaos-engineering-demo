@@ -1,0 +1,3 @@
+# user_data runs on Linux
+*.sh text eol=lf
+*.py text eol=lf
