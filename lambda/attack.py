@@ -1,7 +1,7 @@
 """POST /api/attack  body: {"type": "server"} or {"type": "az"}
 
-Kills a random instance of the ASG, or starts an AWS FIS experiment
-that kills every instance in one AZ. One attack at a time for everybody
+Kills a random instance of the ASG, or every instance in one AZ
+(a whole-zone failure). One attack at a time for everybody
 (cooldown), so nobody can take the whole site down by clicking fast.
 """
 import json
@@ -14,14 +14,12 @@ from botocore.exceptions import ClientError
 
 ASG_NAME = os.environ["ASG_NAME"]
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
-FIS_TEMPLATES = json.loads(os.environ["FIS_TEMPLATES"])  # {"eu-west-1a": "EXT...", ...}
 SERVER_COOLDOWN = int(os.environ["SERVER_COOLDOWN"])
 AZ_COOLDOWN = int(os.environ["AZ_COOLDOWN"])
 AZ_PER_DAY = int(os.environ["AZ_PER_DAY"])
 
 asg = boto3.client("autoscaling")
 ec2 = boto3.client("ec2")
-fis = boto3.client("fis")
 
 
 def reply(code, body):
@@ -82,10 +80,10 @@ def handler(event, context):
         victims = [victim["InstanceId"]]
     else:
         az = random.choice(sorted({i["AvailabilityZone"] for i in alive}))
-        fis.start_experiment(experimentTemplateId=FIS_TEMPLATES[az])
-        target = {"az": az}
         victims = [i["InstanceId"] for i in alive if i["AvailabilityZone"] == az]
-        # Count AZ attacks per day (FIS costs money per experiment)
+        ec2.terminate_instances(InstanceIds=victims)
+        target = {"az": az}
+        # Count AZ attacks per day
         if item.get("az_day") == today:
             TABLE.update_item(Key={"pk": "stats"}, UpdateExpression="ADD az_count :one",
                               ExpressionAttributeValues={":one": 1})

@@ -1,5 +1,5 @@
 # Backend of the "break it" button and the live panel:
-# Lambda -> Auto Scaling / EC2 / FIS + DynamoDB. All pay per use (0 EUR when idle).
+# Lambda -> Auto Scaling / EC2 + DynamoDB. All pay per use (0 EUR when idle).
 
 locals {
   asg_name = "${var.project_name}-asg"
@@ -16,83 +16,6 @@ resource "aws_dynamodb_table" "stats" {
     name = "pk"
     type = "S"
   }
-}
-
-# AWS FIS: one experiment template per AZ ("kill every instance in this AZ")
-
-resource "aws_iam_role" "fis" {
-  name = "${var.project_name}-fis-role"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "fis.amazonaws.com" }
-      Action    = "sts:AssumeRole"
-    }]
-  })
-}
-
-resource "aws_iam_role_policy" "fis" {
-  name = "terminate-project-instances"
-  role = aws_iam_role.fis.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "ec2:TerminateInstances"
-      Resource  = "*"
-      Condition = { StringEquals = { "aws:ResourceTag/Project" = var.project_name } }
-      }, {
-      Effect   = "Allow"
-      Action   = "ec2:DescribeInstances"
-      Resource = "*"
-    }]
-  })
-}
-
-resource "aws_fis_experiment_template" "kill_az" {
-  count       = length(var.azs)
-  description = "Kill every ${var.project_name} instance in ${var.azs[count.index]}"
-  role_arn    = aws_iam_role.fis.arn
-
-  stop_condition {
-    source = "none"
-  }
-
-  action {
-    name      = "kill-az"
-    action_id = "aws:ec2:terminate-instances"
-
-    target {
-      key   = "Instances"
-      value = "az-instances"
-    }
-  }
-
-  target {
-    name           = "az-instances"
-    resource_type  = "aws:ec2:instance"
-    selection_mode = "ALL"
-
-    resource_tag {
-      key   = "Project"
-      value = var.project_name
-    }
-
-    filter {
-      path   = "Placement.AvailabilityZone"
-      values = [var.azs[count.index]]
-    }
-
-    filter {
-      path   = "State.Name"
-      values = ["running"]
-    }
-  }
-
-  tags = { Name = "${var.project_name}-kill-${var.azs[count.index]}" }
 }
 
 # Lambdas
@@ -129,8 +52,8 @@ resource "aws_iam_role_policy_attachment" "lambda_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# The attack Lambda can only terminate instances tagged with this project
-# and start these two FIS templates. Nothing else.
+# The attack Lambda can only terminate instances tagged with this project.
+# Nothing else. (No AWS FIS: it is not available on the AWS Free plan.)
 resource "aws_iam_role_policy" "attack" {
   name = "attack"
   role = aws_iam_role.lambda["attack"].id
@@ -146,13 +69,6 @@ resource "aws_iam_role_policy" "attack" {
       Action    = "ec2:TerminateInstances"
       Resource  = "*"
       Condition = { StringEquals = { "aws:ResourceTag/Project" = var.project_name } }
-      }, {
-      Effect = "Allow"
-      Action = "fis:StartExperiment"
-      Resource = concat(
-        [for t in aws_fis_experiment_template.kill_az : "arn:aws:fis:${var.aws_region}:${data.aws_caller_identity.me.account_id}:experiment-template/${t.id}"],
-        ["arn:aws:fis:${var.aws_region}:${data.aws_caller_identity.me.account_id}:experiment/*"]
-      )
       }, {
       Effect   = "Allow"
       Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
@@ -192,7 +108,6 @@ resource "aws_lambda_function" "attack" {
     variables = {
       ASG_NAME        = local.asg_name
       TABLE_NAME      = aws_dynamodb_table.stats.name
-      FIS_TEMPLATES   = jsonencode(zipmap(var.azs, aws_fis_experiment_template.kill_az[*].id))
       SERVER_COOLDOWN = var.server_attack_cooldown
       AZ_COOLDOWN     = var.az_attack_cooldown
       AZ_PER_DAY      = var.az_attacks_per_day

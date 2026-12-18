@@ -17,7 +17,7 @@ Browser ──HTTPS──> CloudFront ──┬── /          -> S3 (the pane
 ```
 
 - **The site:** 2 small EC2 instances (t4g.micro), one per AZ, behind an ALB, in an Auto Scaling Group with ELB health checks.
-- **The button:** `POST /api/attack` calls a Lambda that terminates a random instance, or starts an **AWS FIS** experiment that terminates every instance in one AZ.
+- **The button:** `POST /api/attack` calls a Lambda that terminates a random instance, or every instance in one AZ (a whole-zone failure).
 - **The panel:** asks `/api/status` every 2 seconds (instances per AZ and their health in the ALB) and calls the site every second to show which instance answered.
 - **The timer:** starts with the attack and stops when the killed instances are gone and the ASG is full and healthy again. Times are saved in DynamoDB (last, average, best).
 
@@ -29,8 +29,8 @@ Browser ──HTTPS──> CloudFront ──┬── /          -> S3 (the pane
 
 ## Keeping it safe and cheap
 
-- **One attack at a time for everybody:** 2 minutes between attacks, 10 minutes between AZ attacks, max 20 AZ attacks per day (each FIS experiment costs about $0.10). The cooldown is a conditional write in DynamoDB, so two clicks at the same time can't both win.
-- **Least privilege:** the attack Lambda can only terminate instances tagged `Project = chaos-demo` and start these two FIS templates.
+- **One attack at a time for everybody:** 2 minutes between attacks, 10 minutes between AZ attacks, max 20 AZ attacks per day. The cooldown is a conditional write in DynamoDB, so two clicks at the same time can't both win.
+- **Least privilege:** the attack Lambda can only terminate instances tagged `Project = chaos-demo`. (No AWS FIS: it is not available on the AWS Free plan, so the Lambda terminates the zone itself.)
 - **Only CloudFront reaches the ALB:** the ALB security group only allows the CloudFront prefix list, and the ALB returns 403 unless the request has a secret header that CloudFront adds.
 - **The status is cached 2 s in CloudFront**, so the Lambda runs a few times per second at most no matter how many people are watching. API Gateway also has rate limits.
 - **No NAT Gateway:** the instances are in public subnets but their security group only accepts the ALB. It's a trade-off to keep the cost low.

@@ -47,7 +47,7 @@ variable "az_attack_cooldown" {
 }
 
 variable "az_attacks_per_day" {
-  description = "Max AZ attacks per day (each FIS run costs money)"
+  description = "Max AZ attacks per day"
   type        = number
   default     = 20
 }
