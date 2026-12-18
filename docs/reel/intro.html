@@ -49,11 +49,10 @@
   <path id="e-cf-alb"  class="edge" d="M580 345 L810 455" marker-end="url(#arr)"/>
   <path id="e-api-lam" class="edge" d="M500 560 L500 640" marker-end="url(#arr)"/>
   <path id="e-lam-ddb" class="edge" d="M420 745 L250 800" marker-end="url(#arr)"/>
-  <path id="e-lam-fis" class="edge" d="M580 745 L750 800" marker-end="url(#arr)"/>
   <path id="e-alb-b" class="edge" d="M940 510 Q960 510 960 530 V982 Q960 1000 942 1000 H718 Q700 1000 700 1018 V1082" marker-end="url(#arr)"/>
   <path id="e-alb-a" class="edge" d="M940 510 Q960 510 960 530 V982 Q960 1000 942 1000 H308 Q290 1000 290 1018 V1082" marker-end="url(#arr)"/>
   <path id="e-alb-a-cut" class="edge cutline" d="M700 1000 H308 Q290 1000 290 1018 V1082" marker-end="url(#arrRed)"/>
-  <path id="e-fis-za"  class="edge" d="M640 905 L200 1030" stroke-dasharray="10 8" marker-end="url(#arr)"/>
+  <path id="e-lam-za"  class="edge" d="M470 745 L385 1084" stroke-dasharray="10 8" marker-end="url(#arr)"/>
 
   <rect class="zone" x="70" y="965" width="850" height="330" rx="26"/>
   <text class="lbl" x="495" y="1322" font-weight="700">Auto Scaling Group</text>
@@ -69,7 +68,6 @@
   <g id="b-alb" class="box"><rect class="b" x="680" y="460" width="260" height="100" rx="20"/><text x="810" y="505" font-size="36">ALB</text><text class="s" x="810" y="541" font-size="24">balanceador</text><use class="tick" href="#check" x="930" y="470"/></g>
   <g id="b-lam" class="box"><rect class="b" x="340" y="645" width="320" height="100" rx="20"/><text x="500" y="690" font-size="36">2 × Lambda</text><text class="s" x="500" y="726" font-size="24">estado · atacar</text><use class="tick" href="#check" x="650" y="655"/></g>
   <g id="b-ddb" class="box"><rect class="b" x="100" y="805" width="300" height="100" rx="20"/><text x="250" y="850" font-size="34">DynamoDB</text><text class="s" x="250" y="886" font-size="24">marcador y cola</text><use class="tick" href="#check" x="390" y="815"/></g>
-  <g id="b-fis" class="box"><rect class="b" x="600" y="805" width="300" height="100" rx="20"/><text x="750" y="850" font-size="34">AWS FIS</text><text class="s" x="750" y="886" font-size="24">tira una zona</text><use class="tick" href="#check" x="890" y="815"/></g>
   <g id="b-ec2a" class="box"><rect class="b" x="170" y="1090" width="240" height="130" rx="20"/><text x="290" y="1145" font-size="36">EC2</text><circle id="dotA" cx="230" cy="1183" r="9" fill="#3fb950"/><text id="ec2a-s" class="s" x="300" y="1192" font-size="26">en pie</text><use class="tick" href="#check" x="400" y="1100"/></g>
   <g id="b-ec2b" class="box"><rect class="b" x="580" y="1090" width="240" height="130" rx="20"/><text x="700" y="1145" font-size="36">EC2</text><circle cx="640" cy="1183" r="9" fill="#3fb950"/><text class="s" x="710" y="1192" font-size="26">en pie</text><use class="tick" href="#check" x="810" y="1100"/></g>
 
@@ -107,10 +105,10 @@ const LAYERS = [
     k: "Cómo se rompe · 1/3", title: "Pulsas el botón rojo",
     short: "Pulsas. CloudFront lo pasa a una Lambda.",
     long: "Tu navegador envía la petición a la misma URL de CloudFront, que la pasa a API Gateway y este ejecuta una Lambda. DynamoDB hace de cola: un ataque cada 2 minutos para todo el mundo, con una escritura atómica." },
-  { cam: [60, 770, 880, 540], on: ["b-fis"], edges: ["e-lam-fis", "e-fis-za"], pk: ["e-lam-fis", "e-fis-za"], done: ["b-fis"], kill: true, attack: true,
-    k: "Cómo se rompe · 2/3", title: "AWS FIS",
-    short: "Tira la zona A entera.",
-    long: "La Lambda lanza un experimento de AWS FIS que termina todos los servidores de la zona A. Un fallo real, no una simulación." },
+  { cam: [60, 600, 880, 700], on: ["b-lam"], edges: ["e-lam-za"], pk: ["e-lam-za"], done: [], kill: true, attack: true,
+    k: "Cómo se rompe · 2/3", title: "Cae la zona A",
+    short: "La Lambda tira la zona A entera.",
+    long: "La misma Lambda termina todos los servidores de la zona A, y solo puede tocar los que llevan la etiqueta del proyecto. Un fallo real, no una simulación." },
   { cam: [40, 440, 940, 880], on: ["b-alb", "b-ec2b"], edges: ["e-alb-b"], pk: ["e-alb-b"], failover: true,
     k: "Cómo se rompe · 3/3", title: "El ALB lo esquiva",
     short: "Todo el tráfico, a la zona B.",
@@ -126,8 +124,8 @@ const EN = [
     long: "One server in each Availability Zone, inside an Auto Scaling Group. The ALB splits traffic between them and checks them every 5 seconds." },
   { k: "How you break it · 1/3", title: "You press the red button", short: "Via CloudFront to a Lambda.",
     long: "Your browser sends the request to the same CloudFront URL, which passes it to API Gateway, which runs a Lambda. DynamoDB acts as a queue: one attack every 2 minutes for everyone, with an atomic write." },
-  { k: "How you break it · 2/3", title: "AWS FIS", short: "Kills all of zone A.",
-    long: "The Lambda starts an AWS FIS experiment that terminates every server in zone A. A real failure, not a simulation." },
+  { k: "How you break it · 2/3", title: "Zone A goes down", short: "A Lambda terminates zone A.",
+    long: "The same Lambda terminates every server in zone A, and it can only touch servers tagged for this project. A real failure, not a simulation." },
   { k: "How you break it · 3/3", title: "The ALB routes around it", short: "All traffic goes to zone B.",
     long: "Health checks see zone A stopped answering and the ALB stops sending it traffic. Everything goes to zone B while Auto Scaling replaces the dead server." },
 ];
@@ -191,11 +189,11 @@ function render(now) {
   (s.on || []).forEach(id => document.getElementById(id).classList.add("active"));
   (s.edges || []).forEach(id => document.getElementById(id).classList.add("active"));
 
-  // zone A dies during the FIS layer and comes back in the outro
-  const fisLayer = TL.find(x => x.kill), outro = TL[TL.length - 1];
+  // zone A dies during the kill layer and comes back in the outro
+  const killLayer = TL.find(x => x.kill), outro = TL[TL.length - 1];
   // in the reel zone A stays down until the end (the live footage shows the recovery)
   const healAt = CUT === "reel" ? Infinity : outro.t0 + 2400;
-  const dead = now >= fisLayer.zoomEnd + 900 && now < healAt;
+  const dead = now >= killLayer.zoomEnd + 900 && now < healAt;
   const starting = CUT !== "reel" && now >= outro.t0 && now < healAt;
   document.getElementById("zA").classList.toggle("dead", dead);
   document.getElementById("b-ec2a").style.opacity = dead && !starting ? .5 : 1;

@@ -1,5 +1,5 @@
 """Generate an original background track for the reel (no samples, no copyright).
-Timed to the reel scenes: build-up, tension when FIS hits, release on failover."""
+Timed to the reel scenes: build-up, tension when zone A is killed, release on failover."""
 import math, random, struct, wave, sys
 
 SR = 44100
