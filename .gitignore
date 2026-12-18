@@ -6,3 +6,4 @@ build/
 .terraform.lock.hcl.bak
 __pycache__/
 .vscode/
+docs/reel/out/

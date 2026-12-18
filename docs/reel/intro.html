@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Architecture tour</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --txt:#e6edf3; --muted:#8b949e; --hi:#f0883e; --ok:#3fb950; --red:#f85149; }
+  html, body { margin:0; background:var(--bg); }
+  #stage { position:relative; width:1080px; height:1920px; overflow:hidden; background:radial-gradient(ellipse at 50% 30%, #18202b 0%, var(--bg) 70%); font-family:"Segoe UI", system-ui, sans-serif; color:var(--txt); }
+  svg { position:absolute; left:40px; top:40px; width:1000px; height:1360px; }
+  .box rect.b { fill:var(--card); stroke:var(--line); stroke-width:3; }
+  .box text { fill:var(--txt); font-weight:700; text-anchor:middle; }
+  .box text.s { fill:var(--muted); font-weight:500; }
+  .box.active rect.b { stroke:var(--hi); stroke-width:4; filter:drop-shadow(0 0 12px rgba(240,136,62,.7)); }
+  .box.done rect.b { stroke:var(--ok); }
+  .tick { opacity:0; }
+  .box.done .tick { opacity:1; }
+  .edge { stroke:#3b4552; stroke-width:4; fill:none; }
+  .edge.active { stroke:var(--hi); }
+  .zone { fill:none; stroke:#3b4552; stroke-width:3; stroke-dasharray:12 10; }
+  .zone.dead { stroke:var(--red); fill:rgba(248,81,73,.06); }
+  .packet { fill:var(--hi); }
+  .edge.cut { stroke:var(--red); stroke-dasharray:10 10; }
+  .lbl { fill:var(--muted); font-size:26px; text-anchor:middle; }
+  #cap { position:absolute; left:70px; right:70px; top:1460px; height:330px; display:flex; flex-direction:column; justify-content:flex-start; text-align:center; }
+  #cap .k { font-size:30px; letter-spacing:4px; color:var(--hi); font-weight:700; margin-bottom:14px; text-transform:uppercase; }
+  #cap h1 { font-size:62px; margin:0 0 20px; line-height:1.1; }
+  #cap p { font-size:38px; margin:0; color:#c9d1d9; line-height:1.35; }
+  #stage.reel #cap h1 { font-size:80px; } #stage.reel #cap p { font-size:52px; color:#e6edf3; } #stage.reel #cap .k { font-size:34px; }
+  #progress { position:absolute; left:70px; right:70px; bottom:80px; height:6px; background:#21262d; border-radius:3px; overflow:hidden; }
+  #bar { height:100%; width:0; background:var(--hi); }
+  #handle { position:absolute; left:0; right:0; bottom:28px; text-align:center; font-size:28px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div id="stage">
+<svg id="map" viewBox="0 0 1000 1333" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a5563"/></marker>
+    <g id="check"><circle r="17" fill="#3fb950"/><path d="M-8 0 L-2 6 L9 -6" stroke="#0d1117" stroke-width="4" fill="none"/></g>
+  </defs>
+
+  <path id="e-user-cf" class="edge" d="M500 140 L500 235" marker-end="url(#arr)"/>
+  <path id="e-cf-s3"   class="edge" d="M420 345 L190 455" marker-end="url(#arr)"/>
+  <path id="e-cf-api"  class="edge" d="M500 345 L500 455" marker-end="url(#arr)"/>
+  <path id="e-cf-alb"  class="edge" d="M580 345 L810 455" marker-end="url(#arr)"/>
+  <path id="e-api-lam" class="edge" d="M500 560 L500 640" marker-end="url(#arr)"/>
+  <path id="e-lam-ddb" class="edge" d="M420 745 L250 800" marker-end="url(#arr)"/>
+  <path id="e-lam-fis" class="edge" d="M580 745 L750 800" marker-end="url(#arr)"/>
+  <path id="e-alb-b" class="edge" d="M940 510 L960 510 L960 1145 L824 1145" marker-end="url(#arr)"/>
+  <path id="e-alb-a" class="edge" d="M960 600 L960 1050 L290 1050 L290 1066" marker-end="url(#arr)"/>
+  <path id="e-fis-za"  class="edge" d="M700 905 L330 1000" stroke-dasharray="10 8" marker-end="url(#arr)"/>
+
+  <rect class="zone" x="70" y="965" width="850" height="330" rx="26"/>
+  <text class="lbl" x="495" y="1322" font-weight="700">Auto Scaling Group</text>
+  <rect id="zA" class="zone" x="100" y="995" width="380" height="270" rx="20"/>
+  <rect id="zB" class="zone" x="510" y="995" width="380" height="270" rx="20"/>
+  <text class="lbl" x="290" y="1030">Zona A · eu-west-1a</text>
+  <text class="lbl" x="700" y="1030">Zona B · eu-west-1b</text>
+
+  <g id="b-user" class="box"><rect class="b" x="370" y="50" width="260" height="90" rx="45"/><text x="500" y="108" font-size="36">Usuario</text></g>
+  <g id="b-cf" class="box"><rect class="b" x="330" y="240" width="340" height="105" rx="20"/><text x="500" y="290" font-size="38">CloudFront</text><text class="s" x="500" y="328" font-size="26">una URL con HTTPS</text><use class="tick" href="#check" x="660" y="250"/></g>
+  <g id="b-s3" class="box"><rect class="b" x="60" y="460" width="260" height="100" rx="20"/><text x="190" y="505" font-size="36">S3</text><text class="s" x="190" y="541" font-size="24">el panel</text><use class="tick" href="#check" x="310" y="470"/></g>
+  <g id="b-api" class="box"><rect class="b" x="370" y="460" width="260" height="100" rx="20"/><text x="500" y="505" font-size="34">API Gateway</text><text class="s" x="500" y="541" font-size="24">los botones</text><use class="tick" href="#check" x="620" y="470"/></g>
+  <g id="b-alb" class="box"><rect class="b" x="680" y="460" width="260" height="100" rx="20"/><text x="810" y="505" font-size="36">ALB</text><text class="s" x="810" y="541" font-size="24">balanceador</text><use class="tick" href="#check" x="930" y="470"/></g>
+  <g id="b-lam" class="box"><rect class="b" x="340" y="645" width="320" height="100" rx="20"/><text x="500" y="690" font-size="36">2 × Lambda</text><text class="s" x="500" y="726" font-size="24">estado · atacar</text><use class="tick" href="#check" x="650" y="655"/></g>
+  <g id="b-ddb" class="box"><rect class="b" x="100" y="805" width="300" height="100" rx="20"/><text x="250" y="850" font-size="34">DynamoDB</text><text class="s" x="250" y="886" font-size="24">marcador y cola</text><use class="tick" href="#check" x="390" y="815"/></g>
+  <g id="b-fis" class="box"><rect class="b" x="600" y="805" width="300" height="100" rx="20"/><text x="750" y="850" font-size="34">AWS FIS</text><text class="s" x="750" y="886" font-size="24">tira una zona</text><use class="tick" href="#check" x="890" y="815"/></g>
+  <g id="b-ec2a" class="box"><rect class="b" x="170" y="1070" width="240" height="150" rx="20"/><text x="290" y="1135" font-size="36">EC2</text><circle id="dotA" cx="230" cy="1180" r="9" fill="#3fb950"/><text id="ec2a-s" class="s" x="300" y="1189" font-size="26">en pie</text><use class="tick" href="#check" x="400" y="1080"/></g>
+  <g id="b-ec2b" class="box"><rect class="b" x="580" y="1070" width="240" height="150" rx="20"/><text x="700" y="1135" font-size="36">EC2</text><circle cx="640" cy="1180" r="9" fill="#3fb950"/><text class="s" x="710" y="1189" font-size="26">en pie</text><use class="tick" href="#check" x="810" y="1080"/></g>
+
+  <g id="dots"></g>
+</svg>
+
+<div id="cap"></div>
+<div id="progress"><div id="bar"></div></div>
+<div id="handle">github.com/jmrodriguez-garcia</div>
+</div>
+
+<script>
+// Two cuts of the same animation: ?cut=long (README / studying) or ?cut=reel (fast, for the reel)
+const Q = new URLSearchParams(location.search);
+const CUT = Q.get("cut") || "long";
+const LANG = Q.get("lang") || "en";
+const FULL = [0, 0, 1000, 1333];
+
+const LAYERS = [
+  // Story A: how the website works
+  { cam: [0, 10, 720, 580], on: ["b-user", "b-cf", "b-s3"], edges: ["e-user-cf", "e-cf-s3"], pk: ["e-user-cf", "e-cf-s3"], done: ["b-cf", "b-s3"],
+    k: "Cómo funciona · 1/3", title: "CloudFront + S3",
+    short: "Una URL con HTTPS. El panel, en S3.",
+    long: "Todo entra por una sola URL con HTTPS. CloudFront sirve el panel desde un bucket S3 privado (solo él puede leerlo) y reparte el resto de peticiones según la ruta." },
+  { cam: [380, 220, 620, 420], on: ["b-alb"], edges: ["e-cf-alb"], pk: ["e-cf-alb"], done: ["b-alb"],
+    k: "Cómo funciona · 2/3", title: "Balanceador (ALB)",
+    short: "Solo acepta tráfico de CloudFront.",
+    long: "Las peticiones a la web pasan al balanceador. Su security group solo admite IPs de CloudFront, y además exige una cabecera secreta." },
+  { cam: [40, 440, 940, 880], on: ["b-alb", "b-ec2a", "b-ec2b"], edges: ["e-alb-a", "e-alb-b"], pk: ["e-alb-a", "e-alb-b"], done: ["b-ec2a", "b-ec2b"],
+    k: "Cómo funciona · 3/3", title: "2 servidores, 2 zonas",
+    short: "El ALB reparte entre los dos.",
+    long: "Un servidor en cada zona de disponibilidad, dentro de un Auto Scaling Group. El ALB reparte el tráfico entre los dos y los revisa cada 5 segundos." },
+  // Story B: how you break it
+  { cam: [60, 20, 880, 900], on: ["b-user", "b-cf", "b-api", "b-lam", "b-ddb"], edges: ["e-user-cf", "e-cf-api", "e-api-lam", "e-lam-ddb"], pk: ["e-user-cf", "e-cf-api", "e-api-lam"], attack: true, done: ["b-api", "b-lam", "b-ddb"],
+    k: "Cómo se rompe · 1/3", title: "Pulsas el botón rojo",
+    short: "Pulsas. CloudFront lo pasa a una Lambda.",
+    long: "Tú pulsas el botón: tu navegador envía la petición a la misma URL de CloudFront, que la pasa a API Gateway y este ejecuta una Lambda. DynamoDB hace de cola: un ataque cada 2 minutos para todo el mundo, con una escritura atómica." },
+  { cam: [60, 770, 880, 540], on: ["b-fis"], edges: ["e-lam-fis", "e-fis-za"], pk: ["e-lam-fis", "e-fis-za"], done: ["b-fis"], kill: true, attack: true,
+    k: "Cómo se rompe · 2/3", title: "AWS FIS",
+    short: "Tira la zona A entera.",
+    long: "La Lambda lanza un experimento de AWS FIS que termina todos los servidores de la zona A. Un fallo real, no una simulación." },
+  { cam: [40, 440, 940, 880], on: ["b-alb", "b-ec2b"], edges: ["e-alb-b"], pk: ["e-alb-b"], failover: true,
+    k: "Cómo se rompe · 3/3", title: "El ALB lo esquiva",
+    short: "Todo el tráfico, a la zona B.",
+    long: "Los health checks detectan que la zona A no responde y el ALB deja de enviarle tráfico. Todo va a la zona B mientras el Auto Scaling repone el servidor caído." },
+];
+
+const EN = [
+  { k: "How it works · 1/3", title: "CloudFront + S3", short: "One HTTPS URL. Panel in S3.",
+    long: "Everything comes in through one HTTPS URL. CloudFront serves the panel from a private S3 bucket (only it can read it) and routes the rest by path." },
+  { k: "How it works · 2/3", title: "Load balancer (ALB)", short: "Only accepts CloudFront traffic.",
+    long: "Website requests go to the load balancer. Its security group only allows CloudFront IPs, and it also requires a secret header." },
+  { k: "How it works · 3/3", title: "2 servers, 2 zones", short: "The ALB splits the traffic.",
+    long: "One server in each Availability Zone, inside an Auto Scaling Group. The ALB splits traffic between them and checks them every 5 seconds." },
+  { k: "How you break it · 1/3", title: "You press the red button", short: "Via CloudFront to a Lambda.",
+    long: "You press the button: your browser sends the request to the same CloudFront URL, which passes it to API Gateway, which runs a Lambda. DynamoDB acts as a queue: one attack every 2 minutes for everyone, with an atomic write." },
+  { k: "How you break it · 2/3", title: "AWS FIS", short: "Kills all of zone A.",
+    long: "The Lambda starts an AWS FIS experiment that terminates every server in zone A. A real failure, not a simulation." },
+  { k: "How you break it · 3/3", title: "The ALB routes around it", short: "All traffic goes to zone B.",
+    long: "Health checks see zone A stopped answering and the ALB stops sending it traffic. Everything goes to zone B while Auto Scaling replaces the dead server." },
+];
+if (LANG === "en") LAYERS.forEach((L, i) => Object.assign(L, EN[i]));
+
+const TXT = LANG === "en"
+  ? { reel: ["Can you take down my website?", "A button that kills real AWS servers.", "Does it survive?", "Live now."],
+      long: ["Can you take down my website?", "A website on AWS with a button that kills real servers. Here is how it is built, layer by layer.",
+             "Result", "If a server or a whole zone goes down, the site keeps answering and heals itself. All built with Terraform."],
+      tag: "Chaos engineering" }
+  : { reel: ["¿Puedes tumbar mi web?", "Un botón que apaga servidores de verdad en AWS.", "¿Aguanta?", "Ahora, en directo."],
+      long: ["¿Puedes tumbar mi web?", "Una web en AWS con un botón que apaga servidores de verdad. Así está montada, capa a capa.",
+             "Resultado", "Si cae un servidor o una zona entera, la web sigue respondiendo y se cura sola. Todo con Terraform."],
+      tag: "Chaos engineering" };
+const T4 = TXT[CUT === "reel" ? "reel" : "long"];
+const CFG = CUT === "reel"
+  ? { intro: 3000, hold: 3300, zoom: 650, out: 450, outro: 3000, text: "short" }
+  : { intro: 4500, hold: 12000, zoom: 1100, out: 800, outro: 6000, text: "long" };
+Object.assign(CFG, { introTitle: T4[0], introText: T4[1], outroTitle: T4[2], outroText: T4[3] });
+
+// Build the timeline
+const TL = []; let t = 0;
+TL.push({ t0: t, outEnd: 0, zoomEnd: 0, t1: t += CFG.intro, cam: FULL, from: FULL, k: TXT.tag, title: CFG.introTitle, text: CFG.introText });
+let camNow = FULL;
+for (const L of LAYERS) {
+  const s = { ...L, t0: t };
+  s.outEnd = camNow === FULL ? t : t + CFG.out; s.zoomEnd = s.outEnd + CFG.zoom; s.t1 = s.zoomEnd + CFG.hold;
+  s.from = camNow; s.title = L.title; s.text = L[CFG.text];
+  TL.push(s); t = s.t1; camNow = L.cam;
+}
+TL.push({ t0: t, outEnd: t, zoomEnd: t + CFG.out + CFG.zoom, t1: t += CFG.out + CFG.zoom + CFG.outro, from: camNow, cam: FULL,
+          revive: true, k: "", title: CFG.outroTitle, text: CFG.outroText });
+const TOTAL = t;
+window.TOTAL = TOTAL;
+
+const svg = document.getElementById("map"), cap = document.getElementById("cap"), dotsG = document.getElementById("dots");
+const DOTS = [...Array(9)].map(() => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("r", 11); c.setAttribute("class", "packet"); dotsG.appendChild(c); return c; });
+const ease = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+const lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+function fit(b) { const r = 1000 / 1333; let [x, y, w, h] = b;
+  if (w / h > r) { const nh = w / r; y -= (nh - h) / 2; h = nh; } else { const nw = h * r; x -= (nw - w) / 2; w = nw; }
+  return [x, y, w, h]; }
+let lastCap = -1;
+
+function render(now) {
+  const i = Math.max(0, TL.findIndex(s => now < s.t1)), s = TL[i === -1 ? TL.length - 1 : i];
+  // camera: zoom out to full, then zoom into the layer
+  let vb;
+  if (now < s.outEnd) vb = lerp(fit(s.from), FULL, ease((now - s.t0) / (s.outEnd - s.t0)));
+  else if (now < s.zoomEnd) {
+    const start = s.outEnd > s.t0 ? FULL : fit(s.from);
+    const outStart = s.revive ? s.t0 : s.outEnd;
+    vb = lerp(s.revive ? fit(s.from) : start, fit(s.cam), ease((now - outStart) / (s.zoomEnd - outStart)));
+  } else vb = fit(s.cam);
+  svg.setAttribute("viewBox", vb.map(n => n.toFixed(1)).join(" "));
+
+  // highlights and finished layers
+  document.querySelectorAll(".active").forEach(e => e.classList.remove("active"));
+  document.querySelectorAll(".done").forEach(e => e.classList.remove("done"));
+  TL.forEach((x, j) => { if (j < i || (j === i && now >= x.t1)) (x.done || []).forEach(id => document.getElementById(id).classList.add("done")); });
+  (s.on || []).forEach(id => document.getElementById(id).classList.add("active"));
+  (s.edges || []).forEach(id => document.getElementById(id).classList.add("active"));
+
+  // zone A dies during the FIS layer and comes back in the outro
+  const fisLayer = TL.find(x => x.kill), outro = TL[TL.length - 1];
+  // in the reel zone A stays down until the end (the live footage shows the recovery)
+  const healAt = CUT === "reel" ? Infinity : outro.t0 + 2400;
+  const dead = now >= fisLayer.zoomEnd + 900 && now < healAt;
+  const starting = CUT !== "reel" && now >= outro.t0 && now < healAt;
+  document.getElementById("zA").classList.toggle("dead", dead);
+  document.getElementById("b-ec2a").style.opacity = dead && !starting ? .5 : 1;
+  document.querySelector("#b-ec2a .tick").style.visibility = dead ? "hidden" : "visible";
+  document.getElementById("ec2a-s").textContent = starting ? ST.start : dead ? ST.dead : ST.up;
+  document.getElementById("dotA").setAttribute("fill", starting ? "#d29922" : dead ? "#f85149" : "#3fb950");
+
+  // packet travelling along the active edge
+  const paths = s.pk ? [].concat(s.pk) : [];
+  DOTS.forEach(d => d.style.fill = s.attack ? "#f85149" : "");
+  DOTS.forEach((dot, n) => {
+    const path = paths[Math.floor(n / 3)];
+    if (!path) { dot.setAttribute("cx", -50); return; }
+    const p = document.getElementById(path), L = p.getTotalLength(), pt = p.getPointAtLength(L * ((((now - s.t0) / 1300) + (n % 3) / 3) % 1));
+    dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y); });
+  document.getElementById("e-alb-a").classList.toggle("cut", dead);
+
+  // caption with a short fade-in
+  if (lastCap !== i) { cap.innerHTML = `<div class="k">${s.k || ""}</div><h1>${s.title}</h1><p>${s.text}</p>`; lastCap = i; }
+  const a = Math.min(1, (now - s.t0) / 450); cap.style.opacity = a; cap.style.transform = `translateY(${(1 - a) * 18}px)`;
+  document.getElementById("bar").style.width = (now / TOTAL * 100) + "%";
+}
+
+if (LANG === "en") {
+  const map = { "Usuario": "User", "una URL con HTTPS": "one HTTPS URL", "el panel": "the panel", "los botones": "the buttons",
+    "balanceador": "load balancer", "estado · atacar": "status · attack", "marcador y cola": "score and queue", "tira una zona": "kills a zone",
+    "Zona A · eu-west-1a": "Zone A · eu-west-1a", "Zona B · eu-west-1b": "Zone B · eu-west-1b", "en pie": "up" };
+  document.querySelectorAll("svg text").forEach(el => { if (map[el.textContent]) el.textContent = map[el.textContent]; });
+}
+const ST = LANG === "en" ? { up: "up", dead: "down", start: "starting" } : { up: "en pie", dead: "caída", start: "arrancando" };
+if (CUT === "reel") document.getElementById("stage").classList.add("reel");
+window.renderAt = render;              // used by the recorder (frame by frame)
+if (!new URLSearchParams(location.search).has("record")) {
+  const start = performance.now();
+  (function loop() { const now = performance.now() - start; render(Math.min(now, TOTAL)); if (now < TOTAL) requestAnimationFrame(loop); })();
+} else render(0);
+</script>
+</body>
+</html>
