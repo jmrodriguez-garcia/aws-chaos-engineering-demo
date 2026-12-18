@@ -43,13 +43,42 @@ resource "aws_lb" "app" {
   count              = var.enable_paid_resources ? 1 : 0
 }
 
+# Only requests that come through CloudFront (with the secret header) reach
+# the instances. Anything else, even from another CloudFront, gets a 403.
+resource "random_password" "origin_header" {
+  length  = 32
+  special = false
+}
+
 resource "aws_lb_listener" "app" {
+  count             = var.enable_paid_resources ? 1 : 0
   load_balancer_arn = aws_lb.app[0].arn
   port              = 80
   protocol          = "HTTP"
-  count             = var.enable_paid_resources ? 1 : 0
 
   default_action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/plain"
+      message_body = "Forbidden"
+      status_code  = "403"
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "from_cloudfront" {
+  count        = var.enable_paid_resources ? 1 : 0
+  listener_arn = aws_lb_listener.app[0].arn
+  priority     = 10
+
+  condition {
+    http_header {
+      http_header_name = "X-Origin-Verify"
+      values           = [random_password.origin_header.result]
+    }
+  }
+
+  action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.app.arn
   }
