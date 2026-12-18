@@ -10,7 +10,7 @@ random.seed(7)
 
 BEAT = 0.5          # 120 BPM
 KILL = 22.15        # zone A goes down
-FIS = 20.15         # red button layer starts
+ATTACK = 20.15      # red button layer starts
 FAIL = 24.55        # failover scene
 OUTRO = 28.95
 
@@ -65,7 +65,7 @@ BRIGHT = [(261.6, 329.6, 392.0), (174.6, 220.0, 261.6), (196.0, 246.9, 293.7), (
 
 t = 0.0; i = 0
 while t < DUR:
-    if t < FIS: ch = CALM[i % 4]
+    if t < ATTACK: ch = CALM[i % 4]
     elif t < FAIL: ch = TENSE[i % 2]
     else: ch = BRIGHT[i % 4]
     for f in ch: add(t, note(f / 2, 2.05), 0.10)
