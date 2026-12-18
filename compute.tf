@@ -54,3 +54,28 @@ resource "aws_lb_listener" "app" {
     target_group_arn = aws_lb_target_group.app.arn
   }
 }
+
+resource "aws_autoscaling_group" "app" {
+  count               = var.enable_paid_resources ? 1 : 0
+  name                = "${var.project_name}-asg"
+  max_size            = 3
+  min_size            = 2
+  desired_capacity    = 2
+  vpc_zone_identifier = aws_subnet.public[*].id
+  target_group_arns   = [aws_lb_target_group.app.arn]
+
+  health_check_type         = "ELB"
+  health_check_grace_period = 30
+
+  launch_template {
+    id      = aws_launch_template.app.id
+    version = "$Latest"
+  }
+
+  tag {
+    key                 = "Project"
+    value               = var.project_name
+    propagate_at_launch = true
+  }
+
+}
