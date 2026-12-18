@@ -10,3 +10,8 @@ output "cloudfront_id" {
 output "site_bucket" {
   value = aws_s3_bucket.site.bucket
 }
+
+output "automatic_shutdown_at" {
+  description = "When the paid part switches itself off (UTC)"
+  value       = var.enable_paid_resources ? aws_scheduler_schedule.shutdown[0].schedule_expression : "switch is off"
+}

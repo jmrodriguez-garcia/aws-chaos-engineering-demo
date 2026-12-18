@@ -51,3 +51,9 @@ variable "az_attacks_per_day" {
   type        = number
   default     = 20
 }
+
+variable "shutdown_after_hours" {
+  description = "Hours after switching the paid part on before it is shut down automatically"
+  type        = number
+  default     = 72
+}
