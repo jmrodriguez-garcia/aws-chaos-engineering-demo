@@ -27,6 +27,7 @@
   #cap .k { font-size:30px; letter-spacing:4px; color:var(--hi); font-weight:700; margin-bottom:14px; text-transform:uppercase; }
   #cap h1 { font-size:62px; margin:0 0 20px; line-height:1.1; }
   #cap p { font-size:38px; margin:0; color:#c9d1d9; line-height:1.35; }
+  #stage.long #cap h1 { font-size:56px; } #stage.long #cap p { font-size:34px; line-height:1.4; }
   #stage.reel #cap h1 { font-size:80px; } #stage.reel #cap p { font-size:52px; color:#e6edf3; } #stage.reel #cap .k { font-size:34px; }
   #progress { position:absolute; left:70px; right:70px; bottom:80px; height:6px; background:#21262d; border-radius:3px; overflow:hidden; }
   #bar { height:100%; width:0; background:var(--hi); }
@@ -105,7 +106,7 @@ const LAYERS = [
   { cam: [60, 20, 880, 900], on: ["b-user", "b-cf", "b-api", "b-lam", "b-ddb"], edges: ["e-user-cf", "e-cf-api", "e-api-lam", "e-lam-ddb"], pk: ["e-user-cf", "e-cf-api", "e-api-lam"], attack: true, done: ["b-api", "b-lam", "b-ddb"],
     k: "Cómo se rompe · 1/3", title: "Pulsas el botón rojo",
     short: "Pulsas. CloudFront lo pasa a una Lambda.",
-    long: "Tú pulsas el botón: tu navegador envía la petición a la misma URL de CloudFront, que la pasa a API Gateway y este ejecuta una Lambda. DynamoDB hace de cola: un ataque cada 2 minutos para todo el mundo, con una escritura atómica." },
+    long: "Tu navegador envía la petición a la misma URL de CloudFront, que la pasa a API Gateway y este ejecuta una Lambda. DynamoDB hace de cola: un ataque cada 2 minutos para todo el mundo, con una escritura atómica." },
   { cam: [60, 770, 880, 540], on: ["b-fis"], edges: ["e-lam-fis", "e-fis-za"], pk: ["e-lam-fis", "e-fis-za"], done: ["b-fis"], kill: true, attack: true,
     k: "Cómo se rompe · 2/3", title: "AWS FIS",
     short: "Tira la zona A entera.",
@@ -124,7 +125,7 @@ const EN = [
   { k: "How it works · 3/3", title: "2 servers, 2 zones", short: "The ALB splits the traffic.",
     long: "One server in each Availability Zone, inside an Auto Scaling Group. The ALB splits traffic between them and checks them every 5 seconds." },
   { k: "How you break it · 1/3", title: "You press the red button", short: "Via CloudFront to a Lambda.",
-    long: "You press the button: your browser sends the request to the same CloudFront URL, which passes it to API Gateway, which runs a Lambda. DynamoDB acts as a queue: one attack every 2 minutes for everyone, with an atomic write." },
+    long: "Your browser sends the request to the same CloudFront URL, which passes it to API Gateway, which runs a Lambda. DynamoDB acts as a queue: one attack every 2 minutes for everyone, with an atomic write." },
   { k: "How you break it · 2/3", title: "AWS FIS", short: "Kills all of zone A.",
     long: "The Lambda starts an AWS FIS experiment that terminates every server in zone A. A real failure, not a simulation." },
   { k: "How you break it · 3/3", title: "The ALB routes around it", short: "All traffic goes to zone B.",
@@ -225,7 +226,7 @@ if (LANG === "en") {
   document.querySelectorAll("svg text").forEach(el => { if (map[el.textContent]) el.textContent = map[el.textContent]; });
 }
 const ST = LANG === "en" ? { up: "up", dead: "down", start: "starting" } : { up: "en pie", dead: "caída", start: "arrancando" };
-if (CUT === "reel") document.getElementById("stage").classList.add("reel");
+document.getElementById("stage").classList.add(CUT === "reel" ? "reel" : "long");
 window.renderAt = render;              // used by the recorder (frame by frame)
 if (!new URLSearchParams(location.search).has("record")) {
   const start = performance.now();
