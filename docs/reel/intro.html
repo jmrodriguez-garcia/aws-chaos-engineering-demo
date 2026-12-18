@@ -15,12 +15,13 @@
   .box.done rect.b { stroke:var(--ok); }
   .tick { opacity:0; }
   .box.done .tick { opacity:1; }
-  .edge { stroke:#3b4552; stroke-width:4; fill:none; }
+  .edge { stroke:#3b4552; stroke-width:4; fill:none; stroke-linejoin:round; stroke-linecap:round; }
   .edge.active { stroke:var(--hi); }
   .zone { fill:none; stroke:#3b4552; stroke-width:3; stroke-dasharray:12 10; }
   .zone.dead { stroke:var(--red); fill:rgba(248,81,73,.06); }
   .packet { fill:var(--hi); }
-  .edge.cut { stroke:var(--red); stroke-dasharray:10 10; }
+  .cutline { stroke:var(--red); stroke-dasharray:10 10; visibility:hidden; }
+  .cutline.on { visibility:visible; }
   .lbl { fill:var(--muted); font-size:26px; text-anchor:middle; }
   #cap { position:absolute; left:70px; right:70px; top:1460px; height:330px; display:flex; flex-direction:column; justify-content:flex-start; text-align:center; }
   #cap .k { font-size:30px; letter-spacing:4px; color:var(--hi); font-weight:700; margin-bottom:14px; text-transform:uppercase; }
@@ -36,6 +37,7 @@
 <div id="stage">
 <svg id="map" viewBox="0 0 1000 1333" preserveAspectRatio="xMidYMid meet">
   <defs>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f85149"/></marker>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a5563"/></marker>
     <g id="check"><circle r="17" fill="#3fb950"/><path d="M-8 0 L-2 6 L9 -6" stroke="#0d1117" stroke-width="4" fill="none"/></g>
   </defs>
@@ -47,16 +49,17 @@
   <path id="e-api-lam" class="edge" d="M500 560 L500 640" marker-end="url(#arr)"/>
   <path id="e-lam-ddb" class="edge" d="M420 745 L250 800" marker-end="url(#arr)"/>
   <path id="e-lam-fis" class="edge" d="M580 745 L750 800" marker-end="url(#arr)"/>
-  <path id="e-alb-b" class="edge" d="M940 510 L960 510 L960 1145 L824 1145" marker-end="url(#arr)"/>
-  <path id="e-alb-a" class="edge" d="M960 600 L960 1050 L290 1050 L290 1066" marker-end="url(#arr)"/>
-  <path id="e-fis-za"  class="edge" d="M700 905 L330 1000" stroke-dasharray="10 8" marker-end="url(#arr)"/>
+  <path id="e-alb-b" class="edge" d="M940 510 Q960 510 960 530 V982 Q960 1000 942 1000 H718 Q700 1000 700 1018 V1082" marker-end="url(#arr)"/>
+  <path id="e-alb-a" class="edge" d="M940 510 Q960 510 960 530 V982 Q960 1000 942 1000 H308 Q290 1000 290 1018 V1082" marker-end="url(#arr)"/>
+  <path id="e-alb-a-cut" class="edge cutline" d="M700 1000 H308 Q290 1000 290 1018 V1082" marker-end="url(#arrRed)"/>
+  <path id="e-fis-za"  class="edge" d="M640 905 L200 1030" stroke-dasharray="10 8" marker-end="url(#arr)"/>
 
   <rect class="zone" x="70" y="965" width="850" height="330" rx="26"/>
   <text class="lbl" x="495" y="1322" font-weight="700">Auto Scaling Group</text>
-  <rect id="zA" class="zone" x="100" y="995" width="380" height="270" rx="20"/>
-  <rect id="zB" class="zone" x="510" y="995" width="380" height="270" rx="20"/>
-  <text class="lbl" x="290" y="1030">Zona A · eu-west-1a</text>
-  <text class="lbl" x="700" y="1030">Zona B · eu-west-1b</text>
+  <rect id="zA" class="zone" x="100" y="1035" width="380" height="250" rx="20"/>
+  <rect id="zB" class="zone" x="510" y="1035" width="380" height="250" rx="20"/>
+  <text class="lbl" x="290" y="1266">Zona A · eu-west-1a</text>
+  <text class="lbl" x="700" y="1266">Zona B · eu-west-1b</text>
 
   <g id="b-user" class="box"><rect class="b" x="370" y="50" width="260" height="90" rx="45"/><text x="500" y="108" font-size="36">Usuario</text></g>
   <g id="b-cf" class="box"><rect class="b" x="330" y="240" width="340" height="105" rx="20"/><text x="500" y="290" font-size="38">CloudFront</text><text class="s" x="500" y="328" font-size="26">una URL con HTTPS</text><use class="tick" href="#check" x="660" y="250"/></g>
@@ -66,8 +69,8 @@
   <g id="b-lam" class="box"><rect class="b" x="340" y="645" width="320" height="100" rx="20"/><text x="500" y="690" font-size="36">2 × Lambda</text><text class="s" x="500" y="726" font-size="24">estado · atacar</text><use class="tick" href="#check" x="650" y="655"/></g>
   <g id="b-ddb" class="box"><rect class="b" x="100" y="805" width="300" height="100" rx="20"/><text x="250" y="850" font-size="34">DynamoDB</text><text class="s" x="250" y="886" font-size="24">marcador y cola</text><use class="tick" href="#check" x="390" y="815"/></g>
   <g id="b-fis" class="box"><rect class="b" x="600" y="805" width="300" height="100" rx="20"/><text x="750" y="850" font-size="34">AWS FIS</text><text class="s" x="750" y="886" font-size="24">tira una zona</text><use class="tick" href="#check" x="890" y="815"/></g>
-  <g id="b-ec2a" class="box"><rect class="b" x="170" y="1070" width="240" height="150" rx="20"/><text x="290" y="1135" font-size="36">EC2</text><circle id="dotA" cx="230" cy="1180" r="9" fill="#3fb950"/><text id="ec2a-s" class="s" x="300" y="1189" font-size="26">en pie</text><use class="tick" href="#check" x="400" y="1080"/></g>
-  <g id="b-ec2b" class="box"><rect class="b" x="580" y="1070" width="240" height="150" rx="20"/><text x="700" y="1135" font-size="36">EC2</text><circle cx="640" cy="1180" r="9" fill="#3fb950"/><text class="s" x="710" y="1189" font-size="26">en pie</text><use class="tick" href="#check" x="810" y="1080"/></g>
+  <g id="b-ec2a" class="box"><rect class="b" x="170" y="1090" width="240" height="130" rx="20"/><text x="290" y="1145" font-size="36">EC2</text><circle id="dotA" cx="230" cy="1183" r="9" fill="#3fb950"/><text id="ec2a-s" class="s" x="300" y="1192" font-size="26">en pie</text><use class="tick" href="#check" x="400" y="1100"/></g>
+  <g id="b-ec2b" class="box"><rect class="b" x="580" y="1090" width="240" height="130" rx="20"/><text x="700" y="1145" font-size="36">EC2</text><circle cx="640" cy="1183" r="9" fill="#3fb950"/><text class="s" x="710" y="1192" font-size="26">en pie</text><use class="tick" href="#check" x="810" y="1100"/></g>
 
   <g id="dots"></g>
 </svg>
@@ -207,7 +210,7 @@ function render(now) {
     if (!path) { dot.setAttribute("cx", -50); return; }
     const p = document.getElementById(path), L = p.getTotalLength(), pt = p.getPointAtLength(L * ((((now - s.t0) / 1300) + (n % 3) / 3) % 1));
     dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y); });
-  document.getElementById("e-alb-a").classList.toggle("cut", dead);
+  document.getElementById("e-alb-a-cut").classList.toggle("on", dead);
 
   // caption with a short fade-in
   if (lastCap !== i) { cap.innerHTML = `<div class="k">${s.k || ""}</div><h1>${s.title}</h1><p>${s.text}</p>`; lastCap = i; }
