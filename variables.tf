@@ -33,3 +33,21 @@ variable "enable_paid_resources" {
   type        = bool
   default     = false
 }
+
+variable "server_attack_cooldown" {
+  description = "Seconds between any two attacks"
+  type        = number
+  default     = 120
+}
+
+variable "az_attack_cooldown" {
+  description = "Seconds between two AZ attacks"
+  type        = number
+  default     = 600
+}
+
+variable "az_attacks_per_day" {
+  description = "Max AZ attacks per day (each FIS run costs money)"
+  type        = number
+  default     = 20
+}
