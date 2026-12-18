@@ -51,12 +51,26 @@ function render() {
   $("s-best").textContent = seconds(status.best_recovery);
 
   setButton($("btn-server"), "💥 Tirar un servidor", status.next_server_attack - passed);
-  setButton($("btn-az"), "☢️ Tirar una zona entera", status.next_az_attack - passed);
+  if (status.az_left_today === 0) {
+    $("btn-az").disabled = true;
+    $("btn-az").textContent = "Límite de ataques de zona de hoy alcanzado";
+  } else {
+    setButton($("btn-az"), "☢️ Tirar una zona entera", status.next_az_attack - passed);
+  }
+
+  // Explain why the buttons are locked, so nobody thinks the site is broken
+  const locked = status.next_server_attack - passed > 0;
+  const t = status.last_target || {};
+  const who = status.last_type === "az" ? `la zona ${t.az}` : `un servidor (${t.az})`;
+  const ago = status.last_attack_ago != null ? status.last_attack_ago + passed : null;
+  $("hint").textContent = locked && ago != null
+    ? `Alguien ha tirado ${who} hace ${clock(ago)}. Solo se permite un ataque cada 2 minutos para que todos podáis ver cómo se recupera.`
+    : "";
 }
 
 function setButton(btn, text, wait) {
   btn.disabled = wait > 0;
-  btn.textContent = wait > 0 ? `Próximo ataque en ${clock(wait)}` : text;
+  btn.textContent = wait > 0 ? `Próximo ataque disponible en ${clock(wait)}` : text;
 }
 
 async function loadStatus() {

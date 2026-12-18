@@ -72,7 +72,7 @@ def handler(event, context):
         ).get("Attributes", {})
     except ClientError as e:
         if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            return reply(429, {"error": "Hay que esperar al siguiente ataque"})
+            return reply(429, {"error": "Alguien se te ha adelantado. Espera al siguiente ataque"})
         raise
 
     if kind == "server":

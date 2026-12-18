@@ -213,6 +213,7 @@ resource "aws_lambda_function" "status" {
     variables = {
       ASG_NAME        = local.asg_name
       TG_ARN          = aws_lb_target_group.app.arn
+      AZ_PER_DAY      = var.az_attacks_per_day
       TABLE_NAME      = aws_dynamodb_table.stats.name
       SERVER_COOLDOWN = var.server_attack_cooldown
       AZ_COOLDOWN     = var.az_attack_cooldown

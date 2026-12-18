@@ -77,3 +77,5 @@ footer { text-align: center; color: #8094aa; font-size: 13px; margin-top: 24px; 
 .probe > div, .az { min-width: 0; }
 .big, .az li { overflow-wrap: anywhere; }
 .big small { display: block; font-size: 14px; font-weight: 400; color: #a9b8ca; }
+
+.hint { font-size: .9rem; opacity: .8; margin-top: .4rem; text-align: center; }

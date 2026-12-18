@@ -18,6 +18,7 @@ TG_ARN = os.environ["TG_ARN"]
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 SERVER_COOLDOWN = int(os.environ["SERVER_COOLDOWN"])
 AZ_COOLDOWN = int(os.environ["AZ_COOLDOWN"])
+AZ_PER_DAY = int(os.environ["AZ_PER_DAY"])
 
 asg = boto3.client("autoscaling")
 elb = boto3.client("elbv2")
@@ -93,6 +94,9 @@ def handler(event, context):
         "last_recovery": stats.get("last_recovery"),
         "best_recovery": stats.get("best_recovery"),
         "avg_recovery": round(int(stats.get("recovery_total", 0)) / recoveries) if recoveries else None,
+        "last_attack_ago": now - last_attack if last_attack else None,
+        "az_left_today": AZ_PER_DAY - int(stats.get("az_count", 0))
+        if stats.get("az_day") == time.strftime("%Y-%m-%d", time.gmtime(now)) else AZ_PER_DAY,
         "next_server_attack": max(0, last_attack + SERVER_COOLDOWN - now),
         "next_az_attack": max(0, last_attack + SERVER_COOLDOWN - now,
                               int(stats.get("last_az_attack", 0)) + AZ_COOLDOWN - now),
