@@ -25,7 +25,6 @@ Browser ──HTTPS──> CloudFront ──┬── /          -> S3 (the pane
 
 - Health checks every 5 s, 2 failures to mark an instance as unhealthy, 5 s deregistration delay.
 - The app is a small `python3` server (already in Amazon Linux 2023), so there's nothing to install at boot.
-- Optional warm pool (`use_warm_pool = true`) with a stopped instance ready to start.
 
 ## Keeping it safe and cheap
 
@@ -35,7 +34,7 @@ Browser ──HTTPS──> CloudFront ──┬── /          -> S3 (the pane
 - **The status is cached 2 s in CloudFront**, so the Lambda runs a few times per second at most no matter how many people are watching. API Gateway also has rate limits.
 - **No NAT Gateway:** the instances are in public subnets but their security group only accepts the ALB. It's a trade-off to keep the cost low.
 - **Paid resources behind a switch** (`enable_paid_resources`): ALB and EC2 cost per hour (about $1.5-2/day). Everything else is pay per use.
-- **No AWS keys in GitHub:** the panel is deployed by GitHub Actions with OIDC.
+- **Automatic shutdown:** when the paid part is switched on, EventBridge Scheduler creates a one-time schedule. After 72 hours it runs a Lambda that scales the ASG to 0 and deletes the ALB, so nothing billed by the hour can be forgotten.
 
 ## Usage
 
