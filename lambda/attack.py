@@ -32,9 +32,12 @@ def reply(code, body):
 
 def handler(event, context):
     try:
-        kind = json.loads(event.get("body") or "{}").get("type", "server")
+        body = json.loads(event.get("body") or "{}")
     except json.JSONDecodeError:
-        kind = "server"
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    kind = body.get("type", "server")
     if kind not in ("server", "az"):
         return reply(400, {"error": "type must be server or az"})
 
@@ -79,7 +82,9 @@ def handler(event, context):
         target = {"instance": victim["InstanceId"], "az": victim["AvailabilityZone"]}
         victims = [victim["InstanceId"]]
     else:
-        az = random.choice(sorted({i["AvailabilityZone"] for i in alive}))
+        zones = sorted({i["AvailabilityZone"] for i in alive})
+        # Optional "az" in the body picks the zone (used to record the demo); otherwise random
+        az = body.get("az") if body.get("az") in zones else random.choice(zones)
         victims = [i["InstanceId"] for i in alive if i["AvailabilityZone"] == az]
         ec2.terminate_instances(InstanceIds=victims)
         target = {"az": az}
