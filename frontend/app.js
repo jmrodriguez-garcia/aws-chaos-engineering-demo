@@ -12,9 +12,9 @@ const seconds = (s) => (s == null ? "–" : `${s} s`);
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 function instanceState(i) {
-  if (i.lifecycle.startsWith("Terminating") || i.health === "draining" || i.health === "unhealthy") return ["dying", "💀 cayendo"];
-  if (i.health === "healthy") return ["healthy", "✅ en pie"];
-  return ["starting", "⏳ arrancando"];
+  if (i.lifecycle.startsWith("Terminating") || i.health === "draining" || i.health === "unhealthy") return ["dying", "DOWN"];
+  if (i.health === "healthy") return ["healthy", "UP"];
+  return ["starting", "STARTING"];
 }
 
 function render() {
@@ -29,48 +29,48 @@ function render() {
       ? list.map((i) => {
           const [cls, text] = instanceState(i);
           const serving = i.id === servingId ? " serving" : "";
-          return `<li class="${cls}${serving}"><b>${text}</b>${i.id}</li>`;
+          return `<li class="${cls}${serving}"><span class="state">${text}</span><span class="id">${i.id}</span></li>`;
         }).join("")
-      : `<li class="dying"><b>💀 sin servidores</b></li>`;
+      : `<li class="dying"><span class="state">DOWN</span><span class="id">no instances</span></li>`;
   }
 
   const passed = Math.floor((Date.now() - statusAt) / 1000);
   const timer = $("timer");
   if (status.recovering_for != null) {
-    timer.className = "card timer recovering";
-    timer.textContent = `🛠️ Recuperándose… ${clock(status.recovering_for + passed)}`;
+    timer.className = "panel row recovering";
+    timer.textContent = `Recovering · ${clock(status.recovering_for + passed)}`;
   } else {
-    timer.className = "card timer";
+    timer.className = "panel row";
     timer.textContent = status.last_recovery != null
-      ? `✅ Todo en pie · la última vez se recuperó en ${status.last_recovery} s`
-      : "✅ Todo en pie · nadie la ha atacado todavía";
+      ? `All healthy · last recovery ${status.last_recovery} s`
+      : "All healthy · no attacks yet";
   }
 
   $("s-attacks").textContent = status.attacks;
   $("s-avg").textContent = seconds(status.avg_recovery);
   $("s-best").textContent = seconds(status.best_recovery);
 
-  setButton($("btn-server"), "💥 Tirar un servidor", status.next_server_attack - passed);
+  setButton($("btn-server"), "Terminate one instance", status.next_server_attack - passed);
   if (status.az_left_today === 0) {
     $("btn-az").disabled = true;
-    $("btn-az").textContent = "Límite de ataques de zona de hoy alcanzado";
+    $("btn-az").textContent = "Daily zone limit reached";
   } else {
-    setButton($("btn-az"), "☢️ Tirar una zona entera", status.next_az_attack - passed);
+    setButton($("btn-az"), "Terminate a whole zone", status.next_az_attack - passed);
   }
 
   // Explain why the buttons are locked, so nobody thinks the site is broken
   const locked = status.next_server_attack - passed > 0;
   const t = status.last_target || {};
-  const who = status.last_type === "az" ? `la zona ${t.az}` : `un servidor (${t.az})`;
+  const who = status.last_type === "az" ? `zone ${t.az}` : `an instance in ${t.az}`;
   const ago = status.last_attack_ago != null ? status.last_attack_ago + passed : null;
   $("hint").textContent = locked && ago != null
-    ? `Alguien ha tirado ${who} hace ${clock(ago)}. Solo se permite un ataque cada 2 minutos para que todos podáis ver cómo se recupera.`
+    ? `Last attack: ${who}, ${clock(ago)} ago. One attack every 2 minutes for everyone.`
     : "";
 }
 
 function setButton(btn, text, wait) {
   btn.disabled = wait > 0;
-  btn.textContent = wait > 0 ? `Próximo ataque disponible en ${clock(wait)}` : text;
+  btn.textContent = wait > 0 ? `Available in ${clock(wait)}` : text;
 }
 
 async function loadStatus() {
@@ -98,7 +98,7 @@ async function probe() {
     dot.className = "dot ok";
     ok++;
   } catch (e) {
-    $("probe-where").textContent = "sin respuesta…";
+    $("probe-where").textContent = "no response";
     dot.className = "dot fail";
     fail++;
   }
@@ -108,7 +108,7 @@ async function probe() {
 
 async function attack(e) {
   const type = e.currentTarget.dataset.type;
-  $("msg").textContent = "Atacando…";
+  $("msg").textContent = "Sending…";
   try {
     const r = await fetch("/api/attack", {
       method: "POST",
@@ -117,10 +117,10 @@ async function attack(e) {
     });
     const d = await r.json();
     $("msg").textContent = r.ok
-      ? (type === "az" ? `☢️ Has tirado la zona ${d.target.az}` : `💥 Has tirado ${d.target.instance} (${d.target.az})`)
-      : d.error || "No se ha podido atacar";
+      ? (type === "az" ? `Terminating every instance in ${d.target.az}` : `Terminating ${d.target.instance} (${d.target.az})`)
+      : d.error || "Request failed";
   } catch (err) {
-    $("msg").textContent = "No se ha podido atacar";
+    $("msg").textContent = "Request failed";
   }
   loadStatus();
 }

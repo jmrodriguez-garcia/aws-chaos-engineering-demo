@@ -1,66 +1,62 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>¿Puedes tumbar mi web?</title>
-  <meta name="description" content="Cada botón apaga un servidor de verdad en AWS. ¿Consigues tumbar la web?">
+  <title>aws-chaos-engineering-demo</title>
+  <meta name="description" content="Terminate real EC2 instances on AWS and watch the site fail over to the other Availability Zone.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
     <header>
-      <h1>💥 ¿Puedes tumbar mi web?</h1>
-      <p class="sub">Cada botón apaga un servidor <b>de verdad</b> en AWS. ¿Consigues tumbarla?</p>
+      <h1>aws-chaos-engineering-demo</h1>
+      <p class="sub">Two EC2 instances in two Availability Zones behind an ALB. The buttons terminate real instances.</p>
     </header>
 
-    <section id="offline" class="card hidden">
-      <p>😴 La web está apagada ahora mismo (cuesta dinero tenerla encendida).</p>
-      <p>Puedes ver cómo funciona en el <a href="https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo">repositorio de GitHub</a>.</p>
+    <section id="offline" class="panel hidden">
+      <p>The demo is offline. The servers only run during live sessions.</p>
+      <p>Code and architecture: <a href="https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo">GitHub repository</a></p>
     </section>
 
     <section id="live">
-      <div class="card probe">
+      <div class="panel row">
+        <span class="label">Serving from</span>
         <span id="probe-dot" class="dot"></span>
-        <div>
-          <div class="label">La web responde ahora desde</div>
-          <div id="probe-where" class="big">…</div>
-        </div>
+        <span id="probe-where" class="mono">…</span>
       </div>
 
-      <div id="timer" class="card timer">…</div>
+      <div id="timer" class="panel row">…</div>
 
       <div class="azs">
-        <div class="az" data-az="eu-west-1a">
-          <h2>Zona A <small>eu-west-1a</small></h2>
+        <div class="az panel" data-az="eu-west-1a">
+          <h2>Zone A <span class="mono muted">eu-west-1a</span></h2>
           <ul></ul>
         </div>
-        <div class="az" data-az="eu-west-1b">
-          <h2>Zona B <small>eu-west-1b</small></h2>
+        <div class="az panel" data-az="eu-west-1b">
+          <h2>Zone B <span class="mono muted">eu-west-1b</span></h2>
           <ul></ul>
         </div>
       </div>
 
       <div class="buttons">
-        <button id="btn-server" data-type="server">💥 Tirar un servidor</button>
-        <button id="btn-az" data-type="az" class="danger">☢️ Tirar una zona entera</button>
+        <button id="btn-server" data-type="server">Terminate one instance</button>
+        <button id="btn-az" data-type="az" class="danger">Terminate a whole zone</button>
       </div>
-      <p id="msg" class="msg"></p>
+      <p id="msg" class="msg mono"></p>
       <p id="hint" class="hint"></p>
 
-      <div class="score">
-        <div><b id="s-attacks">0</b><span>ataques</span></div>
-        <div><b id="s-avg">–</b><span>recuperación media</span></div>
-        <div><b id="s-best">–</b><span>récord</span></div>
-      </div>
+      <table class="stats">
+        <tr><td>Attacks</td><td>Average recovery</td><td>Best recovery</td></tr>
+        <tr class="mono"><td id="s-attacks">0</td><td id="s-avg">–</td><td id="s-best">–</td></tr>
+      </table>
 
-      <p class="mine">Tus peticiones a la web: <b id="ok">0</b> bien · <b id="fail">0</b> fallidas</p>
+      <p class="mine">Your requests: <span id="ok" class="mono">0</span> ok, <span id="fail" class="mono">0</span> failed</p>
     </section>
 
     <footer>
-      <p>Terraform · ALB · Auto Scaling · Lambda · DynamoDB · CloudFront</p>
-      <p>Hecho por Juan Miguel Rodríguez ·
-         <a href="https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo">código en GitHub</a></p>
+      <p>Terraform · CloudFront · ALB · Auto Scaling · Lambda · DynamoDB</p>
+      <p>Juan Miguel Rodríguez · <a href="https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo">source</a></p>
     </footer>
   </main>
   <script src="app.js"></script>

@@ -46,10 +46,10 @@ def handler(event, context):
 
     groups = asg.describe_auto_scaling_groups(AutoScalingGroupNames=[ASG_NAME])["AutoScalingGroups"]
     if not groups:
-        return reply(503, {"error": "La web está apagada ahora mismo"})
+        return reply(503, {"error": "The site is offline right now"})
     alive = [i for i in groups[0]["Instances"] if i["LifecycleState"] == "InService"]
     if not alive:
-        return reply(409, {"error": "Ya está todo caído, espera a que se recupere"})
+        return reply(409, {"error": "Nothing left to terminate. Wait for recovery"})
 
     # Take the "attack slot" in DynamoDB. The condition makes it atomic:
     # if two people click at the same time only one wins.
@@ -73,7 +73,7 @@ def handler(event, context):
         ).get("Attributes", {})
     except ClientError as e:
         if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            return reply(429, {"error": "Alguien se te ha adelantado. Espera al siguiente ataque"})
+            return reply(429, {"error": "Cooldown active. Another attack just ran"})
         raise
 
     if kind == "server":
