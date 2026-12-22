@@ -1,6 +1,7 @@
 """Builds the final reel: animation + real clip (15 s max) + red end card + music.
 
 Usage: python build_reel.py <live_dir> <out.mp4>
+Also writes <out>_HOOK.mp4: the same reel opening with 2 s of the real attack.
 
 Needs, from docs/reel/out: reel_intro_EN.mp4 (the animation) and endcard.mp4.
 The real clip: from 2 s before the click until 3 s after the failover at real speed,
@@ -17,7 +18,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REEL = ROOT / "docs" / "reel"
 FFMPEG = r"C:\Program Files\ZWSOFT\ZWCAD 2026\ffmpeg.exe"
 MAX_CLIP = 15.0
-HOOK = 2.0  # seconds of real footage before the animation
+HOOK = 2.0  # seconds of real footage before the animation (hook version only)
+HOOK_SRC = 3.0  # real seconds shown in the hook, sped up to fit HOOK
+# Part of panel.mp4 (1080x1920, stretched from 1080x1560) with the timer, both zones and the buttons
+CROP_X, CROP_Y, CROP_W, CROP_H = 20, 234, 1040, 485
+HOOK_W, HOOK_H, HOOK_X, HOOK_Y = 1000, 380, 40, 600
 PANEL_W, PANEL_H, PANEL_X, PANEL_Y = 760, 1098, 160, 250  # where the real panel goes
 FPS = 30
 
@@ -32,7 +37,29 @@ def duration(path):
     return int(h) * 3600 + int(m) * 60 + float(sec)
 
 
-def background(path, failover, recovery, zone, preview=False, hook=False):
+def shot(html, path):
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 1080, "height": 1920})
+        pg.set_content(html)
+        pg.screenshot(path=str(path))
+        b.close()
+
+
+def hook_background(path, preview=False):
+    """Hook frame: zoomed crop of the panel in the middle, one big line under it."""
+    shot(f"""<html><body style="margin:0;width:1080px;height:1920px;
+      background:radial-gradient(ellipse at 50% 35%, #18202b 0%, #0d1117 70%);
+      font-family:'Segoe UI',system-ui,sans-serif;color:#e6edf3">
+      <div style="position:absolute;left:{HOOK_X - 4}px;top:{HOOK_Y - 4}px;width:{HOOK_W + 8}px;
+        height:{HOOK_H + 8}px;border-radius:18px;background:#30363d"></div>
+      <h1 style="position:absolute;left:0;right:0;top:{HOOK_Y + HOOK_H + 90}px;margin:0;text-align:center;
+        font-size:120px;line-height:1.1">This is real.</h1>
+      {'<div style="position:absolute;top:22px;right:26px;font-size:26px;font-weight:700;color:#8b949e;border:2px solid #8b949e;border-radius:8px;padding:2px 12px">PREVIEW · example times</div>' if preview else ''}
+      </body></html>""", path)
+
+
+def background(path, failover, recovery, zone, preview=False):
     """Full frame in the reel's style: the real panel goes in the window, the caption below it."""
     letter = zone[-1].upper()
     other = "B" if letter == "A" else "A"
@@ -44,20 +71,14 @@ def background(path, failover, recovery, zone, preview=False, hook=False):
       <div style="position:absolute;left:70px;right:70px;top:1460px;text-align:center">
         <div style="font-size:34px;letter-spacing:4px;color:#f0883e;font-weight:700;margin-bottom:14px">
           <span style="color:#f85149">●</span> LIVE ON AWS · ZONE {letter} DOWN</div>
-        {f'<h1 style="font-size:80px;margin:0 0 20px;line-height:1.1">This is a real attack.</h1>' if hook else
-         f'<h1 style="font-size:80px;margin:0 0 20px;line-height:1.1">Back to 100% in {recovery:g} s</h1>'
-         f'<p style="font-size:52px;margin:0;line-height:1.35">Traffic moved to zone {other} in {failover:g} s.</p>'}
+        <h1 style="font-size:80px;margin:0 0 20px;line-height:1.1">Back to 100% in {recovery:g} s</h1>
+        <p style="font-size:52px;margin:0;line-height:1.35">Traffic moved to zone {other} in {failover:g} s.</p>
       </div>
       {'<div style="position:absolute;top:22px;right:26px;font-size:26px;font-weight:700;color:#8b949e;border:2px solid #8b949e;border-radius:8px;padding:2px 12px">PREVIEW · example times</div>' if preview else ''}
       <div style="position:absolute;left:0;right:0;bottom:28px;text-align:center;font-size:28px;
         color:#8b949e">github.com/jmrodriguez-garcia</div>
       </body></html>"""
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        pg = b.new_page(viewport={"width": 1080, "height": 1920})
-        pg.set_content(html)
-        pg.screenshot(path=str(path))
-        b.close()
+    shot(html, path)
 
 
 def main():
@@ -88,29 +109,39 @@ def main():
        "fade=t=in:st=0:d=0.4,format=yuv420p[v]",
        "-map", "[v]", "-c:v", "libx264", "-crf", "18", str(clip))
 
-    # 2 s hook before the animation: the real panel right as zone A goes down
     hook_png = live / "hook_background.png"
-    background(hook_png, f, rec, r["zone"], r.get("preview", False), hook=True)
+    hook_background(hook_png, r.get("preview", False))
     hook = live / "hook.mp4"
-    h0 = a + 0.5
+    # From just before the click until zone A has turned red, zoomed so it reads on a phone
+    h0 = max(0.0, a - 0.8)
     ff("-i", str(real), "-loop", "1", "-i", str(hook_png), "-filter_complex",
-       f"[0:v]trim={h0}:{h0 + HOOK},setpts=PTS-STARTPTS,scale={PANEL_W}:{PANEL_H}[p];"
-       f"[1:v][p]overlay={PANEL_X}:{PANEL_Y}:shortest=1,fps={FPS},"
-       f"fade=t=out:st={HOOK - 0.3}:d=0.3,format=yuv420p[v]",
+       f"[0:v]trim={h0}:{h0 + HOOK_SRC},setpts=(PTS-STARTPTS)/{HOOK_SRC / HOOK},"
+       f"crop={CROP_W}:{CROP_H}:{CROP_X}:{CROP_Y},scale={HOOK_W}:{HOOK_H}[p];"
+       f"[1:v][p]overlay={HOOK_X}:{HOOK_Y}:shortest=1,fps={FPS},"
+       f"fade=t=out:st={HOOK - 0.25}:d=0.25,format=yuv420p[v]",
        "-map", "[v]", "-c:v", "libx264", "-crf", "18", str(hook))
 
-    joined = live / "joined.mp4"
-    ff("-i", str(hook), "-i", str(REEL / "out" / "reel_intro_EN.mp4"), "-i", str(clip),
-       "-i", str(REEL / "out" / "endcard.mp4"),
-       "-filter_complex", f"[0:v]setsar=1[h];[1:v]fps={FPS},setsar=1[x];[2:v]setsar=1[y];[3:v]fps={FPS},setsar=1[z];"
-       "[h][x][y][z]concat=n=4:v=1[v]", "-map", "[v]", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", str(joined))
+    intro, end = REEL / "out" / "reel_intro_EN.mp4", REEL / "out" / "endcard.mp4"
+    hooked = out.with_name(out.stem + "_HOOK" + out.suffix)
+    for target, parts in ((out, [intro, clip, end]), (hooked, [hook, intro, clip, end])):
+        finish(live, target, parts)
+
+
+def finish(live, out, parts):
+    """Joins the parts and adds the music."""
+    joined = live / ("joined_" + out.stem + ".mp4")
+    inputs = [x for part in parts for x in ("-i", str(part))]
+    chains = "".join(f"[{i}:v]fps={FPS},scale=1080:1920,setsar=1[v{i}];" for i in range(len(parts)))
+    pads = "".join(f"[v{i}]" for i in range(len(parts)))
+    ff(*inputs, "-filter_complex", f"{chains}{pads}concat=n={len(parts)}:v=1[v]",
+       "-map", "[v]", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", str(joined))
 
     dur = duration(joined)
     wav = live / "music.wav"
     subprocess.run([sys.executable, str(REEL / "music.py"), str(wav), f"{dur + 0.5:.1f}"], check=True)
     ff("-i", str(joined), "-i", str(wav), "-filter:a", "volume=0.4", "-c:v", "copy", "-c:a", "aac",
        "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out))
-    print(f"Reel ready: {out} ({dur:.1f} s). Clip speeds: x{speed1:.1f} then x{speed2:.1f}")
+    print(f"Reel ready: {out} ({dur:.1f} s)")
 
 
 if __name__ == "__main__":
