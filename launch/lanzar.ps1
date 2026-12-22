@@ -98,7 +98,8 @@ Step 6 "Build the final reel"
 & $Py "$PSScriptRoot\build_reel.py" $Live $Final
 Check ($LASTEXITCODE -eq 0) "reel build failed (the recording is in $Live)"
 New-Item -ItemType Directory -Force "$Root\docs\media" | Out-Null
-Copy-Item $Final "$Root\docs\media\demo.mp4" -Force
+# He chose the version with the 2 s hook
+Copy-Item ($Final -replace "\.mp4$", "_HOOK.mp4") "$Root\docs\media\demo.mp4" -Force
 
 # 7. Real numbers into README + cheat sheet, commit and push
 Step 7 "README, cheat sheet, commit and push"
