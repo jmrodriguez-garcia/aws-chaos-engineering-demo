@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REEL = ROOT / "docs" / "reel"
 FFMPEG = r"C:\Program Files\ZWSOFT\ZWCAD 2026\ffmpeg.exe"
-MAX_CLIP = 15.0
+FAST = 10  # speed of the recovery part of the clip
 HOOK = 2.0  # seconds of real footage before the animation (hook version only)
 HOOK_SRC = 3.0  # real seconds shown in the hook (from 1.8 s before DOWN), sped up to fit HOOK
 # Part of panel.mp4 (1080x1920, stretched from 1080x1560) with the timer, both zones and the buttons
@@ -105,23 +105,36 @@ def main():
        "-crf", "18", "-pix_fmt", "yuv420p", str(real))
 
     a, f, rec = r["attack_at"], r["failover_s"], r["recovery_s"]
-    s1_start = max(0.0, a - 2)
-    s1_end = a + f + 3
-    s2_end = a + rec + 2
-    len1 = s1_end - s1_start
-    # If the real-speed part is already too long, speed it up too
-    speed1 = max(1.0, len1 / (MAX_CLIP * 0.6))
-    room = MAX_CLIP - len1 / speed1
-    speed2 = max(1.0, (s2_end - s1_end) / max(room, 1.0))
+    # 1) the click and the failover, a bit sped up; 2) the whole recovery at x10 with a badge;
+    # 3) the panel back to UP at real speed, held on screen before the end card
+    s1_start, s1_end = max(0.0, a - 1.5), a + f + 1.5
+    s2_end = a + rec
+    s3_end = min(s2_end + 3.0, duration(real) - 0.1)
+    speed1 = max(1.0, (s1_end - s1_start) / 6.0)
+    len1 = (s1_end - s1_start) / speed1
+    len2 = (s2_end - s1_end) / FAST
 
     png = live / "background.png"
     background(png, f, rec, r["zone"], r.get("preview", False))
+    badge = live / "badge.png"
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 220, "height": 96})
+        pg.set_content("<html><body style='margin:0;background:transparent'><div style='margin:8px;"
+                       "padding:6px 0;width:204px;text-align:center;border-radius:14px;background:#d29922;"
+                       "color:#0d1117;font:800 52px Segoe UI,system-ui,sans-serif'>"
+                       f"x{FAST:g} &#9654;&#9654;</div></body></html>")
+        pg.screenshot(path=str(badge), omit_background=True)
+        b.close()
     clip = live / "clip.mp4"
-    ff("-i", str(real), "-loop", "1", "-i", str(png), "-filter_complex",
+    ff("-i", str(real), "-loop", "1", "-i", str(png), "-i", str(badge), "-filter_complex",
        f"[0:v]trim={s1_start}:{s1_end},setpts=(PTS-STARTPTS)/{speed1}[a];"
-       f"[0:v]trim={s1_end}:{s2_end},setpts=(PTS-STARTPTS)/{speed2}[b];"
-       f"[a][b]concat=n=2:v=1,scale={PANEL_W}:{PANEL_H}[p];"
-       f"[1:v][p]overlay={PANEL_X}:{PANEL_Y}:shortest=1,fps={FPS},"
+       f"[0:v]trim={s1_end}:{s2_end},setpts=(PTS-STARTPTS)/{FAST}[b];"
+       f"[0:v]trim={s2_end}:{s3_end},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=1.2[c];"
+       f"[a][b][c]concat=n=3:v=1,scale={PANEL_W}:{PANEL_H}[p];"
+       f"[1:v][p]overlay={PANEL_X}:{PANEL_Y}:shortest=1[m];"
+       f"[m][2:v]overlay={PANEL_X + PANEL_W - 250}:{PANEL_Y + PANEL_H - 130}:"
+       f"enable='between(t,{len1:.2f},{len1 + len2:.2f})',fps={FPS},"
        "fade=t=in:st=0:d=0.4,format=yuv420p[v]",
        "-map", "[v]", "-c:v", "libx264", "-crf", "18", str(clip))
 
