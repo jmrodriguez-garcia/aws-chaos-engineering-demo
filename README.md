@@ -10,7 +10,7 @@ I built it after my [3-tier project](https://github.com/jmrodriguez-garcia/aws-3
 
 Whole-zone failure (eu-west-1a), measured from the browser through CloudFront:
 
-- **Failover:** 93.5 s until every answer came from the other zone.
+- **Failover:** 17.9 s until every answer came from the other zone.
 - **Back to 100%:** 89 s until the Auto Scaling Group was full and healthy again.
 - **Failed requests during the test:** 11.
 

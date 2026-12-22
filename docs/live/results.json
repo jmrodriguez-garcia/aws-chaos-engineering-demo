@@ -1,6 +1,6 @@
 {
   "attack_at": 6.2,
-  "failover_s": 93.5,
+  "failover_s": 17.9,
   "recovery_s": 89,
   "failed": 11,
   "zone": "eu-west-1a",

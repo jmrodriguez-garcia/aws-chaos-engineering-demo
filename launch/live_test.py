@@ -66,10 +66,24 @@ class Probe(threading.Thread):
 
 
 def failover_time(log, t_attack, zone):
-    """First moment after the click from which no answer comes from the killed zone."""
-    after = [(t, az) for t, az in log if t >= t_attack]
-    last_from_zone = max((t for t, az in after if az == zone), default=t_attack)
-    return round(last_from_zone - t_attack, 1)
+    """Seconds from the click until every answer comes from the other zone.
+
+    Stops looking once the other zone has answered 10 times in a row: after that,
+    answers from the killed zone are its replacement instance, not the old one.
+    """
+    clean_from, streak = t_attack, 0
+    for t, az in log:
+        if t < t_attack:
+            continue
+        if az is None or az == zone:
+            streak = 0
+        else:
+            if streak == 0:
+                clean_from = t
+            streak += 1
+            if streak >= 10:
+                break
+    return round(clean_from - t_attack, 1)
 
 
 def record(url, out, zone, dry=False, limit=720):

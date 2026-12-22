@@ -19,7 +19,7 @@ REEL = ROOT / "docs" / "reel"
 FFMPEG = r"C:\Program Files\ZWSOFT\ZWCAD 2026\ffmpeg.exe"
 MAX_CLIP = 15.0
 HOOK = 2.0  # seconds of real footage before the animation (hook version only)
-HOOK_SRC = 3.0  # real seconds shown in the hook, sped up to fit HOOK
+HOOK_SRC = 3.0  # real seconds shown in the hook (from 1.8 s before DOWN), sped up to fit HOOK
 # Part of panel.mp4 (1080x1920, stretched from 1080x1560) with the timer, both zones and the buttons
 CROP_X, CROP_Y, CROP_W, CROP_H = 20, 234, 1040, 485
 HOOK_W, HOOK_H, HOOK_X, HOOK_Y = 1000, 380, 40, 600
@@ -81,6 +81,22 @@ def background(path, failover, recovery, zone, preview=False):
     shot(html, path)
 
 
+def zone_down_at(live, after):
+    """Time in the recording when zone A first shows DOWN (red) in the panel."""
+    from PIL import Image
+    t, name = 0.0, None
+    for line in (live / "frames.txt").read_text().splitlines():
+        if line.startswith("file "):
+            name = line[5:]
+        elif line.startswith("duration ") and name:
+            if t >= after:
+                im = Image.open(live / name).convert("RGB").crop((20, 300, 540, 480)).resize((130, 45))
+                if sum(1 for r, g, b in im.getdata() if r > 200 and g < 120 and b < 110) > 3:
+                    return t
+            t += float(line[9:])
+    return after + 1.0
+
+
 def main():
     live, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     r = json.load(open(live / "results.json", encoding="utf-8-sig"))
@@ -112,8 +128,8 @@ def main():
     hook_png = live / "hook_background.png"
     hook_background(hook_png, r.get("preview", False))
     hook = live / "hook.mp4"
-    # From just before the click until zone A has turned red, zoomed so it reads on a phone
-    h0 = max(0.0, a - 0.8)
+    # The moment zone A turns red (UP -> DOWN), zoomed so it reads on a phone
+    h0 = max(0.0, zone_down_at(live, a) - 1.8)
     ff("-i", str(real), "-loop", "1", "-i", str(hook_png), "-filter_complex",
        f"[0:v]trim={h0}:{h0 + HOOK_SRC},setpts=(PTS-STARTPTS)/{HOOK_SRC / HOOK},"
        f"crop={CROP_W}:{CROP_H}:{CROP_X}:{CROP_Y},scale={HOOK_W}:{HOOK_H}[p];"
