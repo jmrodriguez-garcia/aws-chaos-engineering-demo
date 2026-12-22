@@ -1,7 +1,5 @@
 # AWS Chaos Engineering Demo
 
-![CI](https://github.com/jmrodriguez-garcia/aws-chaos-engineering-demo/actions/workflows/ci.yml/badge.svg)
-
 A public website with a red button. Each click kills a real server on AWS, or a whole Availability Zone, and a live panel shows how the site keeps answering from the other zone and how many seconds it takes to heal itself.
 
 I built it after my [3-tier project](https://github.com/jmrodriguez-garcia/aws-3tier-terraform). There I tested the failures myself; here anybody can try.
