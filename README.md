@@ -6,7 +6,15 @@ A public website with a red button. Each click kills a real server on AWS, or a 
 
 I built it after my [3-tier project](https://github.com/jmrodriguez-garcia/aws-3tier-terraform). There I tested the failures myself; here anybody can try.
 
-> Work in progress. Screenshots, the demo video and real recovery times will come after the first live test.
+## Live test (22 Dec 2026)
+
+Whole-zone failure (eu-west-1a), measured from the browser through CloudFront:
+
+- **Failover:** 93.5 s until every answer came from the other zone.
+- **Back to 100%:** 89 s until the Auto Scaling Group was full and healthy again.
+- **Failed requests during the test:** 11.
+
+Video: [docs/media/demo.mp4](docs/media/demo.mp4) · Raw output: [docs/live/](docs/live/)
 
 ## How it works
 

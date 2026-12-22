@@ -1,0 +1,5 @@
+INIT_START Runtime Version: python:3.13.mainlinev2.v86	Runtime Version ARN: arn:aws:lambda:eu-west-1::runtime:94107394b7943d336b78c01af71e42f453f8186ba74ab877f115e1908ea07783
+	START RequestId: b3f32952-569d-4aad-9f09-d2155e6b9b1e Version: $LATEST
+	END RequestId: b3f32952-569d-4aad-9f09-d2155e6b9b1e
+	REPORT RequestId: b3f32952-569d-4aad-9f09-d2155e6b9b1e	Duration: 1102.62 ms	Billed Duration: 1786 ms	Memory Size: 128 MB	Max Memory Used: 109 MB	Init Duration: 683.18 ms	
+
