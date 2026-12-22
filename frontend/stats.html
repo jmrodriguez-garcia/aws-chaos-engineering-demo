@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>chaos-demo · stats</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .big { font: 700 64px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #e6edf3; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid .panel span { display: block; color: #8b949e; font-size: 13px; margin-bottom: 4px; }
+    .grid .panel b { font: 600 22px ui-monospace, "Cascadia Mono", Consolas, monospace; color: #e6edf3; }
+    .updated { color: #6e7681; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>aws-chaos-engineering-demo · stats</h1>
+      <p class="sub">Se actualiza solo cada 5 s.</p>
+    </header>
+
+    <div class="panel">
+      <span class="label">Ataques totales</span>
+      <div id="attacks" class="big">–</div>
+    </div>
+
+    <div class="grid">
+      <div class="panel"><span>Último ataque</span><b id="last">–</b></div>
+      <div class="panel"><span>Tipo</span><b id="type">–</b></div>
+      <div class="panel"><span>Ataques a zona hoy</span><b id="az">–</b></div>
+      <div class="panel"><span>Estado</span><b id="state">–</b></div>
+      <div class="panel"><span>Última recuperación</span><b id="rlast">–</b></div>
+      <div class="panel"><span>Mejor</span><b id="rbest">–</b></div>
+      <div class="panel"><span>Media</span><b id="ravg">–</b></div>
+      <div class="panel"><span>Servidores sanos</span><b id="healthy">–</b></div>
+    </div>
+
+    <div class="azs" style="margin-top:10px">
+      <div class="az panel" data-az="eu-west-1a"><h2>Zona A <span class="mono muted">eu-west-1a</span></h2><ul></ul></div>
+      <div class="az panel" data-az="eu-west-1b"><h2>Zona B <span class="mono muted">eu-west-1b</span></h2><ul></ul></div>
+    </div>
+
+    <p id="updated" class="updated"></p>
+  </main>
+  <script>
+  {
+    const $ = (id) => document.getElementById(id);
+    const AZ_PER_DAY = 20;
+    const sec = (s) => (s == null ? "–" : `${s} s`);
+    const ago = (s) => {
+      if (s == null) return "nunca";
+      if (s < 60) return `hace ${s} s`;
+      if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
+      const h = Math.floor(s / 3600);
+      return `hace ${h} h ${Math.floor((s % 3600) / 60)} min`;
+    };
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+    function state(i) {
+      const gone = i.lifecycle === "InService" && i.health === "launching";
+      if (i.lifecycle.startsWith("Terminat") || gone || i.health === "draining" || i.health === "unhealthy") return ["dying", "DOWN"];
+      if (i.health === "healthy") return ["healthy", "UP"];
+      return ["starting", "STARTING"];
+    }
+
+    async function load() {
+      try {
+        const s = await (await fetch("/api/status", { cache: "no-store" })).json();
+        $("attacks").textContent = s.attacks ?? 0;
+        $("last").textContent = ago(s.last_attack_ago);
+        $("type").textContent = s.last_type === "az" ? `zona ${s.last_target?.az ?? ""}` : s.last_type ? `servidor (${s.last_target?.az ?? ""})` : "–";
+        $("az").textContent = s.az_left_today == null ? "–" : `${AZ_PER_DAY - s.az_left_today} de ${AZ_PER_DAY}`;
+        $("state").textContent = !s.online ? "apagada" : s.recovering_for != null ? `recuperando ${s.recovering_for} s` : "todo en pie";
+        $("rlast").textContent = sec(s.last_recovery);
+        $("rbest").textContent = sec(s.best_recovery);
+        $("ravg").textContent = sec(s.avg_recovery);
+        const list = s.instances || [];
+        $("healthy").textContent = `${list.filter((i) => i.health === "healthy").length} de ${s.desired ?? 2}`;
+        for (const box of document.querySelectorAll(".az")) {
+          const mine = list.filter((i) => i.az === box.dataset.az);
+          box.querySelector("ul").innerHTML = mine.length
+            ? mine.map((i) => { const [c, t] = state(i); return `<li class="${c}"><span class="state">${t}</span><span class="id">${esc(i.id)}</span></li>`; }).join("")
+            : `<li class="dying"><span class="state">DOWN</span><span class="id">sin servidores</span></li>`;
+        }
+        $("updated").textContent = `Actualizado: ${new Date().toLocaleTimeString("es-ES")}`;
+      } catch (e) {
+        $("updated").textContent = `Sin conexión con /api/status (${new Date().toLocaleTimeString("es-ES")})`;
+      }
+    }
+    load();
+    setInterval(load, 5000);
+  }
+  </script>
+</body>
+</html>
