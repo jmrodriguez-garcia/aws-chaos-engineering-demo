@@ -12,7 +12,9 @@ const seconds = (s) => (s == null ? "–" : `${s} s`);
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 function instanceState(i) {
-  if (i.lifecycle.startsWith("Terminating") || i.health === "draining" || i.health === "unhealthy") return ["dying", "DOWN"];
+  // An in-service instance that is no longer in the target group was just killed
+  const gone = i.lifecycle === "InService" && i.health === "launching";
+  if (i.lifecycle.startsWith("Terminat") || gone || i.health === "draining" || i.health === "unhealthy") return ["dying", "DOWN"];
   if (i.health === "healthy") return ["healthy", "UP"];
   return ["starting", "STARTING"];
 }
