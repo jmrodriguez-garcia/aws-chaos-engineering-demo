@@ -78,7 +78,7 @@ def record(url, out, zone, dry=False, limit=720):
     probe = Probe(url)
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx = browser.new_context(viewport={"width": 540, "height": 960}, device_scale_factor=2)
+        ctx = browser.new_context(viewport={"width": 540, "height": 780}, device_scale_factor=2)
         page = ctx.new_page()
         cam = Camera(page, out)
 

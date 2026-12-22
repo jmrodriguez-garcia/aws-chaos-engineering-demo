@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REEL = ROOT / "docs" / "reel"
 FFMPEG = r"C:\Program Files\ZWSOFT\ZWCAD 2026\ffmpeg.exe"
 MAX_CLIP = 15.0
+PANEL_W, PANEL_H, PANEL_X, PANEL_Y = 760, 1098, 160, 250  # where the real panel goes
 FPS = 30
 
 
@@ -30,21 +31,30 @@ def duration(path):
     return int(h) * 3600 + int(m) * 60 + float(sec)
 
 
-def banner(path, failover, recovery):
-    # Top strip (200 px) above the panel, which is scaled down to fit below it
-    html = f"""<html><body style="margin:0;width:1080px;height:1920px;background:transparent;
-      font-family:'Segoe UI',sans-serif">
-      <div style="position:absolute;top:22px;left:0;right:0;text-align:center">
-        <span style="background:#f85149;color:#fff;font-weight:800;font-size:44px;letter-spacing:3px;
-          padding:10px 30px;border-radius:14px">● REAL ATTACK · LIVE ON AWS</span></div>
-      <div style="position:absolute;top:120px;left:0;right:0;text-align:center;color:#e6edf3;
-        font-size:42px;font-weight:700">Failover: {failover:g} s &nbsp;·&nbsp; Back to 100%: {recovery:g} s</div>
+def background(path, failover, recovery, zone, preview=False):
+    """Full frame in the reel's style: the real panel goes in the window, the caption below it."""
+    letter = zone[-1].upper()
+    other = "B" if letter == "A" else "A"
+    html = f"""<html><body style="margin:0;width:1080px;height:1920px;
+      background:radial-gradient(ellipse at 50% 30%, #18202b 0%, #0d1117 70%);
+      font-family:'Segoe UI',system-ui,sans-serif;color:#e6edf3">
+      <div style="position:absolute;left:{PANEL_X - 4}px;top:{PANEL_Y - 4}px;width:{PANEL_W + 8}px;
+        height:{PANEL_H + 8}px;border-radius:22px;background:#30363d"></div>
+      <div style="position:absolute;left:70px;right:70px;top:1460px;text-align:center">
+        <div style="font-size:34px;letter-spacing:4px;color:#f0883e;font-weight:700;margin-bottom:14px">
+          <span style="color:#f85149">●</span> LIVE ON AWS · ZONE {letter} DOWN</div>
+        <h1 style="font-size:80px;margin:0 0 20px;line-height:1.1">Back to 100% in {recovery:g} s</h1>
+        <p style="font-size:52px;margin:0;line-height:1.35">Traffic moved to zone {other} in {failover:g} s.</p>
+      </div>
+      {'<div style="position:absolute;top:22px;right:26px;font-size:26px;font-weight:700;color:#8b949e;border:2px solid #8b949e;border-radius:8px;padding:2px 12px">PREVIEW · example times</div>' if preview else ''}
+      <div style="position:absolute;left:0;right:0;bottom:28px;text-align:center;font-size:28px;
+        color:#8b949e">github.com/jmrodriguez-garcia</div>
       </body></html>"""
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": 1080, "height": 1920})
         pg.set_content(html)
-        pg.screenshot(path=str(path), omit_background=True)
+        pg.screenshot(path=str(path))
         b.close()
 
 
@@ -65,15 +75,16 @@ def main():
     room = MAX_CLIP - len1 / speed1
     speed2 = max(1.0, (s2_end - s1_end) / max(room, 1.0))
 
-    png = live / "banner.png"
-    banner(png, f, rec)
+    png = live / "background.png"
+    background(png, f, rec, r["zone"], r.get("preview", False))
     clip = live / "clip.mp4"
-    ff("-i", str(real), "-i", str(png), "-filter_complex",
+    ff("-i", str(real), "-loop", "1", "-i", str(png), "-filter_complex",
        f"[0:v]trim={s1_start}:{s1_end},setpts=(PTS-STARTPTS)/{speed1}[a];"
        f"[0:v]trim={s1_end}:{s2_end},setpts=(PTS-STARTPTS)/{speed2}[b];"
-       f"[a][b]concat=n=2:v=1,scale=968:1720,pad=1080:1920:56:200:color=0x0d1117[c];"
-       f"[c][1:v]overlay=0:0,fps={FPS}[v]",
-       "-map", "[v]", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", str(clip))
+       f"[a][b]concat=n=2:v=1,scale={PANEL_W}:{PANEL_H}[p];"
+       f"[1:v][p]overlay={PANEL_X}:{PANEL_Y}:shortest=1,fps={FPS},"
+       "fade=t=in:st=0:d=0.4,format=yuv420p[v]",
+       "-map", "[v]", "-c:v", "libx264", "-crf", "18", str(clip))
 
     joined = live / "joined.mp4"
     ff("-i", str(REEL / "out" / "reel_intro_EN.mp4"), "-i", str(clip), "-i", str(REEL / "out" / "endcard.mp4"),
