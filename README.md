@@ -1,8 +1,10 @@
 # AWS Chaos Engineering Demo
 
-A public website with a red button. Each click kills a real server on AWS, or a whole Availability Zone, and a live panel shows how the site keeps answering from the other zone and how many seconds it takes to heal itself.
+A public website with a red button. Each click killed a real server on AWS, or a whole Availability Zone, and a live panel showed how the site kept answering from the other zone and how many seconds it took to heal itself.
 
-I built it after my [3-tier project](https://github.com/jmrodriguez-garcia/aws-3tier-terraform). There I tested the failures myself; here anybody can try.
+> **The demo is offline.** It was live on AWS from 22 to 23 December 2026 and was then deleted with `terraform destroy`, so nothing is left running or billing. The results and the video below are from that run. `terraform apply` brings it back.
+
+I built it after my [3-tier project](https://github.com/jmrodriguez-garcia/aws-3tier-terraform). There I tested the failures myself; here anybody could try.
 
 ## Live test (22 Dec 2026)
 
